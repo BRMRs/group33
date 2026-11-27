@@ -265,7 +265,7 @@ class PairingMultiElderOnlineTest {
             instrumentation.runOnMainSync {
                 val fields = descendants(editor()).filterIsInstance<EditText>()
                 fields[0].setText("Draft ${relationship.elder.displayName}")
-                fields[1].setText("Fictional unsaved dosage")
+                editor().findViewById<EditText>(R.id.c2_editor_pills).setText("2")
             }
         }
         choose(a); openEditor(a)

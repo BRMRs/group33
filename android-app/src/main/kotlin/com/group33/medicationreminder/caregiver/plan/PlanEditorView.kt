@@ -85,7 +85,18 @@ class PlanEditorView @JvmOverloads constructor(
     private val fields = linkedMapOf<PlanFormField, EditText>()
     private fun field(parent: LinearLayout, key: PlanFormField?, title: Int, hint: Int? = null): EditText {
         val edit = EditText(context).apply {
-            id = View.generateViewId(); textSize = 16f; minHeight = dp(56); minimumHeight = dp(56)
+            id = when (key) {
+                PlanFormField.NAME -> R.id.c2_editor_name
+                PlanFormField.DOSAGE -> R.id.c2_editor_pills
+                PlanFormField.COURSE_DAYS -> R.id.c2_editor_course_days
+                PlanFormField.DAILY_DOSES -> R.id.c2_editor_daily_doses
+                PlanFormField.TIMES -> R.id.c2_editor_times
+                PlanFormField.START_DATE -> R.id.c2_editor_start_date
+                PlanFormField.END_DATE -> R.id.c2_editor_end_date
+                PlanFormField.TIME_ZONE -> R.id.c2_editor_zone
+                null -> R.id.c2_editor_instructions
+            }
+            textSize = 16f; minHeight = dp(56); minimumHeight = dp(56)
             setTextColor(color(R.color.group33_text_primary))
             setHintTextColor(color(R.color.group33_text_secondary))
             background = surface(color(R.color.group33_background))
@@ -107,11 +118,22 @@ class PlanEditorView @JvmOverloads constructor(
     }
     private val medicationSection = section(R.string.c2_editor_section_medication)
     private val name = field(medicationSection, PlanFormField.NAME, R.string.c2_plan_medication_name)
-    private val dosage = field(medicationSection, PlanFormField.DOSAGE, R.string.c2_plan_dosage)
+    private val days = field(medicationSection, PlanFormField.COURSE_DAYS, R.string.c2_editor_course_days,
+        R.string.c2_editor_course_days_hint).apply { inputType = InputType.TYPE_CLASS_NUMBER }
+    private val dailyDoses = field(medicationSection, PlanFormField.DAILY_DOSES, R.string.c2_editor_daily_doses).apply {
+        inputType = InputType.TYPE_CLASS_NUMBER
+    }
+    private val pills = field(medicationSection, PlanFormField.DOSAGE, R.string.c2_editor_pills_per_dose).apply {
+        inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+    }
     private val instructions = field(medicationSection, null, R.string.c2_plan_instructions).apply {
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
     }
     private val scheduleSection = section(R.string.c2_editor_section_schedule)
+    private val doseScheduleHelp = label(scheduleSection, 14f).apply {
+        setText(R.string.c2_editor_daily_schedule_help)
+        setTextColor(color(R.color.group33_text_secondary))
+    }
     private val times = field(scheduleSection, PlanFormField.TIMES, R.string.c2_plan_times, R.string.c2_editor_times_hint).apply {
         keyListener = null; showSoftInputOnFocus = false; isCursorVisible = false
         visibility = View.GONE
@@ -177,7 +199,7 @@ class PlanEditorView @JvmOverloads constructor(
         val token = generation
         val entries = input().localTimes
         val selected = index?.let { entries.getOrNull(it) }?.let { runCatching { LocalTime.parse(it) }.getOrNull() } ?: LocalTime.of(8, 0)
-        val dialog = TimePickerDialog(context, { _, hour, minute ->
+        val dialog = TimePickerDialog(context, R.style.C2TimeDialog, { _, hour, minute ->
             if (token == generation && times.isEnabled && form != null) {
                 val value = String.format(java.util.Locale.ROOT, "%02d:%02d", hour, minute)
                 val updated = input().localTimes.toMutableList()
@@ -275,6 +297,7 @@ class PlanEditorView @JvmOverloads constructor(
         isFillViewport = true
         (fields.values + instructions).forEach { edit -> edit.doAfterTextChanged {
             if (!updating) {
+                syncCourseDates(edit)
                 form?.updateInput(input())
                 acknowledgement.isChecked = false
                 renderZones()
@@ -283,6 +306,21 @@ class PlanEditorView @JvmOverloads constructor(
         } }
         clear()
         column.requestFocus()
+    }
+
+    private fun syncCourseDates(changed: EditText) {
+        if (changed !== days && changed !== start && changed !== end) return
+        val startDate = parsePlanDate(start.text.toString())
+        updating = true
+        try {
+            if (changed === days || (changed === start && days.text.isNotBlank())) {
+                end.setText(courseEndDate(startDate, days.text.toString())?.toString().orEmpty())
+            } else {
+                days.setText(courseDays(startDate, parsePlanDate(end.text.toString())))
+            }
+        } finally {
+            updating = false
+        }
     }
 
     /** decodedPhoto must match metadata and have been obtained by the trusted host. */
@@ -301,7 +339,10 @@ class PlanEditorView @JvmOverloads constructor(
         viewed.isEnabled = usablePhoto
         val initial = formModel.state.value.input
         updating = true
-        name.setText(initial.displayName); dosage.setText(initial.dosageText)
+        name.setText(initial.displayName)
+        days.setText(initial.dose?.days ?: courseDays(parsePlanDate(initial.startDate), parsePlanDate(initial.endDate)))
+        dailyDoses.setText(initial.dose?.dailyDoses ?: initial.localTimes.size.takeIf { it > 0 }?.toString().orEmpty())
+        pills.setText(initial.dose?.pillsPerDose.orEmpty())
         instructions.setText(initial.instructions); times.setText(initial.localTimes.joinToString("\n"))
         start.setText(initial.startDate); end.setText(initial.endDate); zone.setText(initial.executionTimeZoneId)
         updating = false
@@ -370,8 +411,13 @@ class PlanEditorView @JvmOverloads constructor(
         action.isEnabled = false; action.setText(R.string.c2_plan_save); action.setOnClickListener(null)
     }
 
-    private fun input() = PlanFormInput(name.text.toString(), dosage.text.toString(), instructions.text.toString(),
-        times.text.toString().split('\n').filter { it.isNotEmpty() }, start.text.toString(), end.text.toString(), zone.text.toString())
+    private fun input(): PlanFormInput {
+        val dose = PlanDoseInput(days.text.toString(), dailyDoses.text.toString(), pills.text.toString())
+        val dosageText = dose.pillAmount()?.let { context.getString(R.string.c2_editor_dosage_per_dose, it) }.orEmpty()
+        return PlanFormInput(name.text.toString(), dosageText, instructions.text.toString(),
+            times.text.toString().split('\n').filter { it.isNotEmpty() }, start.text.toString(), end.text.toString(),
+            zone.text.toString(), dose)
+    }
 
     private fun renderZones() {
         val execution = zone.text.toString()
@@ -424,5 +470,9 @@ class PlanEditorView @JvmOverloads constructor(
         PlanFormError.INVALID_DATE -> R.string.c2_plan_date_error
         PlanFormError.END_BEFORE_START -> R.string.c2_plan_date_order_error
         PlanFormError.INVALID_ZONE -> R.string.c2_plan_zone_error
+        PlanFormError.INVALID_COURSE_DAYS -> R.string.c2_editor_invalid_course_days
+        PlanFormError.INVALID_DAILY_DOSES -> R.string.c2_editor_invalid_daily_doses
+        PlanFormError.DOSE_COUNT_MISMATCH -> R.string.c2_editor_dose_count_mismatch
+        PlanFormError.INVALID_PILL_AMOUNT -> R.string.c2_editor_invalid_pill_amount
     }
 }

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="c2_editor_course_days">用药天数</string>
+    <string name="c2_editor_course_days_hint">留空表示无截止日期</string>
+    <string name="c2_editor_daily_doses">每天次数</string>
+    <string name="c2_editor_pills_per_dose">每次粒数</string>
+    <string name="c2_editor_dosage_per_dose">每次 %1$s 粒</string>
+    <string name="c2_editor_daily_schedule_help">每次用药对应一个提醒时点。</string>
+    <string name="c2_editor_invalid_course_days">请输入有效日期范围内的正整天数。</string>
+    <string name="c2_editor_invalid_daily_doses">请输入大于 0 的整数次数。</string>
+    <string name="c2_editor_dose_count_mismatch">请让每天次数与 03 中的提醒时点数一致。</string>
+    <string name="c2_editor_invalid_pill_amount">请输入大于 0 的每次粒数。</string>
+</resources>

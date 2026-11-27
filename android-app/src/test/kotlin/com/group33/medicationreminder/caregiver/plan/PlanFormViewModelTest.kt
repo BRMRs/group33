@@ -86,6 +86,28 @@ class PlanFormViewModelTest {
         assertTrue(model.validate())
     }
 
+    @Test fun `structured dose uses inclusive course dates and the requested number of times`() {
+        val dose = PlanDoseInput("2", "2", "0,50")
+        val input = valid.copy(dose = dose, endDate = "2024-03-01")
+        assertEquals("0.5", dose.pillAmount())
+        assertEquals("2024-03-01", courseEndDate(parsePlanDate(input.startDate), dose.days).toString())
+        assertEquals("2", courseDays(parsePlanDate(input.startDate), parsePlanDate(input.endDate)))
+        assertNotNull(check(input).state.value.validatedFields)
+        assertNull(check(input.copy(dose = dose.copy(days = ""), endDate = ""))
+            .state.value.validatedFields!!.plan.endDate)
+        val mismatch = check(input.copy(dose = dose.copy(dailyDoses = "1"))).state.value
+        assertEquals(PlanFormError.DOSE_COUNT_MISMATCH, mismatch.errors[PlanFormField.DAILY_DOSES])
+        assertNull(mismatch.validatedFields)
+    }
+
+    @Test fun `structured dose rejects invalid days pills or a course beyond supported dates`() {
+        val errors = check(valid.copy(dose = PlanDoseInput("0", "0", "0"))).state.value.errors
+        assertEquals(PlanFormError.INVALID_COURSE_DAYS, errors[PlanFormField.COURSE_DAYS])
+        assertEquals(PlanFormError.INVALID_DAILY_DOSES, errors[PlanFormField.DAILY_DOSES])
+        assertEquals(PlanFormError.INVALID_PILL_AMOUNT, errors[PlanFormField.DOSAGE])
+        assertNull(courseEndDate(parsePlanDate("9999-12-31"), "2"))
+    }
+
     @Test fun `caller list changes cannot silently change the form`() {
         val times = mutableListOf("08:00")
         val model = check(valid.copy(localTimes = times, instructions = ""))

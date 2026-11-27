@@ -282,8 +282,10 @@ class ChainOnlineFlowTest {
                 }
                 instrumentation.runOnMainSync {
                     val editor = descendants(activity.window.decorView).filterIsInstance<PlanEditorView>().single()
-                    val fields = descendants(editor).filterIsInstance<EditText>()
-                    fields[0].setText("Fictional medicine"); fields[1].setText("One demo unit")
+                    editor.findViewById<EditText>(R.id.c2_editor_name).setText("Fictional medicine")
+                    editor.findViewById<EditText>(R.id.c2_editor_course_days).setText("3")
+                    editor.findViewById<EditText>(R.id.c2_editor_daily_doses).setText("1")
+                    editor.findViewById<EditText>(R.id.c2_editor_pills).setText("1")
                     descendants(editor).filterIsInstance<CheckBox>().filter { it.visibility == View.VISIBLE }.forEach { it.isChecked = true }
                     val save = descendants(editor).filterIsInstance<Button>()
                         .single { it.text.toString() == activity.getString(R.string.c2_plan_save) }
@@ -398,7 +400,7 @@ class ChainOnlineFlowTest {
                 assertEquals(b.getString("planId"), plans.value.single().id)
                 waitUntil { var shown = false
                     instrumentation.runOnMainSync { shown = descendants(activity.window.decorView).filterIsInstance<TextView>()
-                        .any { it.text.contains("Fictional medicine") && it.text.contains("One demo unit") && it.text.contains("08:00") }
+                        .any { it.text.contains("Fictional medicine") && it.text.contains(activity.getString(R.string.c2_editor_dosage_per_dose, "1")) && it.text.contains("08:00") }
                         assertTrue(descendants(activity.window.decorView).filterIsInstance<Button>().none {
                             it.isShown && (it.text == activity.getString(R.string.chain_refresh) ||
                                 it.text == activity.getString(R.string.chain_recover))

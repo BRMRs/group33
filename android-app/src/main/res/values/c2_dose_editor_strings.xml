@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="c2_editor_course_days">Days of treatment</string>
+    <string name="c2_editor_course_days_hint">Leave blank for no end date</string>
+    <string name="c2_editor_daily_doses">Doses per day</string>
+    <string name="c2_editor_pills_per_dose">Pills per dose</string>
+    <string name="c2_editor_dosage_per_dose">Pills per dose: %1$s</string>
+    <string name="c2_editor_daily_schedule_help">Set one reminder time for each daily dose.</string>
+    <string name="c2_editor_invalid_course_days">Enter a positive whole number of days within the supported date range.</string>
+    <string name="c2_editor_invalid_daily_doses">Enter a positive whole number of doses per day.</string>
+    <string name="c2_editor_dose_count_mismatch">Match the number of daily doses to the reminder times in section 03.</string>
+    <string name="c2_editor_invalid_pill_amount">Enter a pill amount greater than zero.</string>
+</resources>
