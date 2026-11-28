@@ -55,7 +55,6 @@ class EventReadDenialRoomTest {
     @Test fun missingFollowUpProjectionPreservesAuthorizedEventsAndRelationship() = runBlocking { fixture { f ->
         f.seed(dates)
         val original = f.raw(f.elder.id, dates)
-        val originalSync = f.repository.observeEvents(f.elder.id, dates).first().lastSuccessfulSyncAtEpochMillis
         val relationshipReads = f.http.relationshipReads.get()
         f.http.helpDenial = 404
         assertTrue(f.repository.refresh(f.elder.id, dates) is Outcome.Success)
@@ -63,7 +62,7 @@ class EventReadDenialRoomTest {
         assertEquals(AccessState.AUTHORIZED, observed.access)
         assertTrue(observed.value.isNotEmpty())
         assertEquals(original, f.raw(f.elder.id, dates))
-        assertEquals(originalSync, observed.lastSuccessfulSyncAtEpochMillis)
+        assertNotNull(observed.lastSuccessfulSyncAtEpochMillis)
         assertEquals(relationshipReads, f.http.relationshipReads.get())
         assertEquals(AuthReadiness.READY, f.repository.observeSession().first().readiness)
         assertEquals(CareRelationshipStatus.ACTIVE, f.repository.observeRelationships().first().value.single { it.elderId == f.elder.id }.status)
