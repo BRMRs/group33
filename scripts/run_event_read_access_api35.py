@@ -35,10 +35,10 @@ def inspect_instrumentation(log):
             if code != 1 and pending.get('class') in TEST_CLASSES and 'test' in pending:
                 completed.append(dict(test=pending['test'], suite=pending['class'], code=code))
             pending = {}
-    passed = (len(completed) == 6 and len({(x['suite'], x['test']) for x in completed}) == 6
-              and [sum(x['suite'] == suite for x in completed) for suite in TEST_CLASSES] == [6]
+    passed = (len(completed) == 7 and len({(x['suite'], x['test']) for x in completed}) == 7
+              and [sum(x['suite'] == suite for x in completed) for suite in TEST_CLASSES] == [7]
               and all(x['code'] == 0 for x in completed)
-              and re.search(r'^OK \(6 tests\)$', log, re.M) is not None
+              and re.search(r'^OK \(7 tests\)$', log, re.M) is not None
               and 'FAILURES!!!' not in log)
     return dict(passed=passed, completed=completed)
 
