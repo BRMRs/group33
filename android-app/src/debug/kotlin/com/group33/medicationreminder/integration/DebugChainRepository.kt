@@ -167,6 +167,20 @@ internal class DebugChainRepository(
         return reply
     }
 
+    /**
+     * Optional projection read: an environment without the route keeps its previous cache and
+     * authority instead of turning an unavailable Help follow-up into a revoked relationship.
+     */
+    private suspend fun getOptionalProjection(lease: SessionLease, path: String): ChainHttp.Reply? {
+        val token = value(sessionStore.credential(lease)).value
+        val reply = http.call("GET", path, token)
+        if (reply.status == 401) handleAuthentication(lease, reply)
+        if (reply.status in setOf(404, 405)) return null
+        if (reply.status !in 200..299) throw Failed(remote(reply))
+        if (!isCurrent(lease)) throw Failed(local(LocalFailureCode.SESSION_NOT_READY))
+        return reply
+    }
+
     private suspend fun handleAuthentication(lease: SessionLease, reply: ChainHttp.Reply) {
         if (reply.status == 401) gate.withLock {
             if (value(sessionStore.invalidate(lease))) {
@@ -250,8 +264,10 @@ internal class DebugChainRepository(
 
     private suspend fun refreshHelpFollowUps(l: SessionLease, elderId: String) {
         publish(l) { cache.documents().markStale(scopeId(l.scope), "help-follow-ups", elderId) }
+        val reply = getOptionalProjection(l, "/api/v1/elders/${segment(elderId)}/caregiver-follow-ups")
+            ?: return
         val followUps = json.decodeFromString(ItemsResponse.serializer(CaregiverFollowUpView.serializer()),
-            get(l, "/api/v1/elders/${segment(elderId)}/caregiver-follow-ups").text()).items
+            reply.text()).items
         check(followUps.all { it.elderId == elderId && it.state == CaregiverFollowUpState.NEEDS_CONTACT })
         publish(l) { put(l, "help-follow-ups", elderId,
             json.encodeToString(ListSerializer(CaregiverFollowUpView.serializer()), followUps)) }

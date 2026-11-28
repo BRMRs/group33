@@ -52,6 +52,23 @@ class EventReadDenialRoomTest {
         assertEquals(CareRelationshipStatus.ACTIVE, f.repository.observeRelationships().first().value.single { it.elderId == f.elder.id }.status)
     } }
 
+    @Test fun missingFollowUpProjectionPreservesAuthorizedEventsAndRelationship() = runBlocking { fixture { f ->
+        f.seed(dates)
+        val original = f.raw(f.elder.id, dates)
+        val originalSync = f.repository.observeEvents(f.elder.id, dates).first().lastSuccessfulSyncAtEpochMillis
+        val relationshipReads = f.http.relationshipReads.get()
+        f.http.helpDenial = 404
+        assertTrue(f.repository.refresh(f.elder.id, dates) is Outcome.Success)
+        val observed = f.repository.observeEvents(f.elder.id, dates).first()
+        assertEquals(AccessState.AUTHORIZED, observed.access)
+        assertTrue(observed.value.isNotEmpty())
+        assertEquals(original, f.raw(f.elder.id, dates))
+        assertEquals(originalSync, observed.lastSuccessfulSyncAtEpochMillis)
+        assertEquals(relationshipReads, f.http.relationshipReads.get())
+        assertEquals(AuthReadiness.READY, f.repository.observeSession().first().readiness)
+        assertEquals(CareRelationshipStatus.ACTIVE, f.repository.observeRelationships().first().value.single { it.elderId == f.elder.id }.status)
+    } }
+
     @Test fun denied404ClearsPayloadAndLatchesHistoryAcrossPrecachedDates() = runBlocking { denied404() }
 
     private suspend fun denied404() = fixture { f ->
@@ -184,6 +201,7 @@ class EventReadDenialRoomTest {
     }
     private inner class Script(val caregiver: User, val elder: User, val relationship: CareRelationshipView) : ChainHttp("http://event-denial.invalid") {
         @Volatile var denial: Int? = null
+        @Volatile var helpDenial: Int? = null
         @Volatile var delayDenial: Pair<CompletableDeferred<Unit>, CompletableDeferred<Unit>>? = null
         val eventReads = CopyOnWriteArrayList<String>()
         val relationshipReads = AtomicInteger()
@@ -210,6 +228,7 @@ class EventReadDenialRoomTest {
                 return reply(this@EventReadDenialRoomTest.json.encodeToString(ItemsResponse.serializer(DoseEventView.serializer()), ItemsResponse(listOf(row))))
             }
             if (method == "GET" && path.startsWith("/api/v1/elders/") && path.endsWith("/caregiver-follow-ups")) {
+                helpDenial?.let { return denied(it) }
                 return reply(this@EventReadDenialRoomTest.json.encodeToString(
                     ItemsResponse.serializer(CaregiverFollowUpView.serializer()), ItemsResponse(emptyList())))
             }
