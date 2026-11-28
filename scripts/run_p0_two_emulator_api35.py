@@ -188,6 +188,7 @@ def main():
             PLAN_ENABLED="true",
             OCCURRENCE_ENABLED="true",
             DOSE_GROUP_ENABLED="true",
+            HELP_ENABLED="true",
             PERSISTENCE_MODE="memory",
             PHOTO_OBJECT_ROOT=str(photo_root),
             APP_ACCEPTANCE_CLOCK_FILE=str(acceptance_clock),
