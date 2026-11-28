@@ -156,6 +156,14 @@ class RuntimeActionBoundaryTest {
         assertEquals(1, f.transport.calls)
     }
 
+    @Test fun helpWithoutAnAcceptedServerRouteKeepsTheOriginalActionRetryable() = runBlocking {
+        val f = fixture()
+        f.transport.helpStatus = 405
+        assertEquals(ReminderDispatchResult.RETRY, f.adapter.dispatchRuntimeAction(
+            f.action.copy(kind = ReminderActionKind.HELP.name), f.registration))
+        assertEquals(1, f.transport.calls)
+    }
+
     @Test fun rejectedHelpStaysRetryableAndNeverPretendsSuccess() = runBlocking {
         val f = fixture()
         f.transport.helpStatus = 422
