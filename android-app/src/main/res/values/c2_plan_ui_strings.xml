@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="c2_ui_new_plan">New medication plan</string>
+    <string name="c2_ui_empty_plan_title">No medication plans yet</string>
+    <string name="c2_ui_empty_plan_hint">The Elder’s medication plans will appear here</string>
+    <string name="c2_ui_shared_data_load_failed">Could not refresh shared medication plans and photos.</string>
+    <string name="c2_ui_retry_shared_data">Retry</string>
+    <string name="c2_ui_view_records">View medication records</string>
+    <plurals name="c2_ui_pending_photo_notice">
+        <item quantity="one">You received %d medication photo from the Elder.</item>
+        <item quantity="other">You received %d medication photos from the Elder.</item>
+    </plurals>
+    <plurals name="c2_ui_pending_photo_title">
+        <item quantity="one">%d new medication photo</item>
+        <item quantity="other">%d new medication photos</item>
+    </plurals>
+    <string name="c2_ui_photo_notice_action">View photos to create a plan</string>
+    <string name="c2_ui_photo_notice_description">%1$s View photos to create a plan.</string>
+    <plurals name="c2_ui_pending_photo_badge">
+        <item quantity="one">%d medication photo to handle</item>
+        <item quantity="other">%d medication photos to handle</item>
+    </plurals>
+    <string name="c2_ui_pending_photos_unavailable">Could not check which photos still need a plan.</string>
+    <string name="c2_ui_pending_photos_empty">No medication photos to process</string>
+    <string name="c2_ui_all_photos">All photos</string>
+    <string name="c2_ui_view_all_photos">View all photos</string>
+    <string name="c2_ui_photo_options">Photo options</string>
+    <string name="c2_ui_photo_delete">Delete</string>
+    <string name="c2_ui_photo_delete_title">Delete this medication photo?</string>
+    <string name="c2_ui_photo_delete_message">The photo will be removed from the pending list. You can still view or restore it in All photos.</string>
+    <string name="c2_ui_photo_dismissed">Removed from pending</string>
+    <string name="c2_ui_photo_restore">Return to pending</string>
+    <string name="c2_ui_photo_restored">Returned to pending</string>
+    <string name="c2_ui_photo_undo">Undo</string>
+    <string name="c2_ui_photo_linked_plans">Linked medication plans</string>
+    <string name="c2_ui_photo_linked_plans_unavailable">This photo is linked to a medication plan. Plan details are currently unavailable.</string>
+    <string name="c2_ui_photo_linked_plan_entry">%1$s • %2$s</string>
+    <string name="c2_ui_back_to_photos">Back to photos</string>
+    <string name="c2_ui_photo_position">Photo %1$d of %2$d</string>
+    <string name="c2_ui_photo_tap_hint">Tap the photo to create a medication plan.</string>
+    <string name="c2_ui_photo_create_plan">Medication photo. Activate to create a plan.</string>
+    <string name="c2_ui_photo_previous">Previous photo</string>
+    <string name="c2_ui_photo_next">Next photo</string>
+    <string name="c2_ui_photo_first">View first photo</string>
+    <string name="c2_ui_other_plans">Other plans</string>
+    <string name="c2_ui_confirm_reminder_time">Check reminder time</string>
+    <string name="c2_ui_confirm_time_hint">Check the Elder’s time zone in Settings and confirm when this reminder should occur.</string>
+    <string name="c2_ui_zone_example_input">For example, Asia/Shanghai</string>
+    <string name="c2_ui_confirm_reminder_and_save">Confirm and save</string>
+    <string name="c2_ui_plan_dates">%1$s → %2$s</string>
+    <string name="c2_ui_back_to_plans">Back to plans</string>
+    <string name="c2_ui_period">Course dates</string>
+    <string name="c2_ui_choose_value">Set value</string>
+    <string name="c2_ui_days_value">%1$s days</string>
+    <string name="c2_ui_daily_value">%1$s/day / Same dose</string>
+    <string name="c2_ui_setting_label">%1$s, %2$s</string>
+    <string name="c2_ui_time_pending">Set time</string>
+    <string name="c2_ui_time_slot">Set reminder time %1$d</string>
+    <string name="c2_ui_times_remaining">Additional times to set: %1$d</string>
+    <string name="c2_period_frequency_summary">Frequency · %1$s</string>
+    <string name="c2_period_every_day">Every day</string>
+    <plurals name="c2_period_weekly_count">
+        <item quantity="one">%1$d time per week</item>
+        <item quantity="other">%1$d times per week</item>
+    </plurals>
+    <string name="c2_period_select_weekdays">Select a day of the week</string>
+    <string name="c2_period_plan_weekdays">Days each week · %1$s</string>
+    <string name="c2_period_interval_settings">Frequency settings</string>
+    <string name="c2_period_dates">Medication dates</string>
+    <string name="c2_period_end_empty">Not set</string>
+    <string name="c2_period_sheet_title">Dosing frequency</string>
+    <string name="c2_period_daily_option">Every day</string>
+    <string name="c2_period_cycle_option">Repeating cycle</string>
+    <string name="c2_period_on_days">Days taking medication</string>
+    <string name="c2_period_off_days">Days off</string>
+    <string name="c2_period_day_unit">days</string>
+    <string name="c2_period_cycle_summary">Cycle in days · %1$d on, %2$d off</string>
+    <string name="c2_period_cycle_note">Repeats from the medication start date.</string>
+    <string name="c2_period_invalid_cycle">Enter at least one day in each part of the cycle.</string>
+    <string name="c2_period_no_scheduled_dates">Choose a date range that includes a day to take medication.</string>
+    <string name="c2_period_recurrence_unavailable">The connected server has not enabled repeating schedules.</string>
+    <string name="c2_period_close">Close dosing frequency</string>
+    <string name="c2_period_decrease_days">Decrease %1$s</string>
+    <string name="c2_period_increase_days">Increase %1$s</string>
+    <string-array name="c2_period_weekdays">
+        <item>Mon</item>
+        <item>Tue</item>
+        <item>Wed</item>
+        <item>Thu</item>
+        <item>Fri</item>
+        <item>Sat</item>
+        <item>Sun</item>
+    </string-array>
+</resources>

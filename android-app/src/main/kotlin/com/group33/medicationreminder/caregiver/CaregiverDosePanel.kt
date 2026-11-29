@@ -20,14 +20,19 @@ import java.time.ZoneOffset
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-/** Both pages consume the same session-bound cache and only present accepted results. */
+/** The Records page presents accepted reports from the session-bound cache. */
 internal class CaregiverDosePanel(
     private val activity: AppCompatActivity,
     private val host: LinearLayout,
     private val dashboard: CaregiverDashboardRepository,
     private val events: DoseEventRepository,
 ) {
-    private val header = text().apply { androidx.core.view.ViewCompat.setAccessibilityHeading(this, true) }
+    init {
+        text().apply {
+            setText(R.string.dose_records_history)
+            androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
+        }
+    }
     private val result = text().apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
     private val refresh = MaterialButton(activity).apply {
         setText(R.string.dose_records_refresh)
@@ -40,11 +45,10 @@ internal class CaregiverDosePanel(
     private var history: CaregiverHistoryViewModel? = null
     private var overviewJob: Job? = null
     private var historyJob: Job? = null
-    private var showHistory = false
 
     private fun text() = TextView(activity).apply { textSize = 18f; host.addView(this) }
 
-    fun show(context: CaregiverElderContext?, elder: UserView?, records: Boolean) {
+    fun show(context: CaregiverElderContext?, elder: UserView?) {
         host.isVisible = context != null && elder != null
         if (context != current) {
             clear()
@@ -64,28 +68,22 @@ internal class CaregiverDosePanel(
             overviewJob = activity.lifecycleScope.launch { overviewModel.state.collect { render() } }
             historyJob = activity.lifecycleScope.launch { historyModel.state.collect { render() } }
             overviewModel.refresh()
-        } else if (records != showHistory) {
-            overview?.refresh()
         }
-        showHistory = records
         render()
     }
 
     private fun render() {
         val state = overview?.state?.value ?: return
         val historical = history?.state?.value ?: return
-        header.setText(if (showHistory) R.string.dose_records_history else R.string.dose_records_overview)
         refresh.isEnabled = !state.isRefreshing
         val cache = state.overview
-        val rows = if (showHistory) historical.events else cache?.value?.events.orEmpty()
-        val accepted = confirmedTakenRecords(rows)
+        val accepted = confirmedTakenRecords(historical.events)
         val authorized = state.access == AccessState.AUTHORIZED && cache?.access == AccessState.AUTHORIZED
         result.text = when {
             !authorized || cache?.hasLocalData != true -> activity.getString(
                 if (state.isRefreshing || state.isLoading) R.string.dose_records_loading else R.string.dose_records_unavailable)
             accepted.isEmpty() -> activity.getString(R.string.dose_records_empty)
-            showHistory -> accepted.joinToString("\n\n", transform = ::formatTaken)
-            else -> formatTaken(accepted.first())
+            else -> accepted.joinToString("\n\n", transform = ::formatTaken)
         }
         if (authorized && state.isStale) {
             result.append("\n" + activity.getString(R.string.chain_stale))

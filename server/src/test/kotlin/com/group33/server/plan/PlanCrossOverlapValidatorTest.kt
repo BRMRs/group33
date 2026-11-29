@@ -1,6 +1,7 @@
 package com.group33.server.plan
 
 import com.group33.shared.contract.ReminderPlanDraft
+import com.group33.shared.contract.PlanRecurrence
 import java.time.*
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -46,6 +47,28 @@ internal class PlanCrossOverlapValidatorTest {
             assertTrue(PlanCrossOverlapValidator.hasCollision(draft(listOf("00:00","23:59"),start=date,end=date),draft(listOf("23:59"),start=date,end=date)))
         assertFalse(PlanCrossOverlapValidator.hasCollision(draft(listOf("23:59"),start="9999-12-31",end="9999-12-31"),
             draft(listOf("00:00"),"Pacific/Kiritimati","9999-12-31","9999-12-31")))
+    }
+
+    @Test fun `named weekdays resolve from each zone and opposite open ended cycles do not overlap`() {
+        val utcSunday = draft(listOf("23:00"), start = "2026-03-01", end = null)
+            .copy(recurrence = PlanRecurrence(weekdays = listOf(7)))
+        val localMonday = draft(listOf("13:00"), "Pacific/Kiritimati", "2026-03-02", null)
+            .copy(recurrence = PlanRecurrence(weekdays = listOf(1)))
+        assertTrue(PlanCrossOverlapValidator.hasCollision(utcSunday, localMonday))
+        assertFalse(PlanCrossOverlapValidator.hasCollision(utcSunday,
+            localMonday.copy(recurrence = PlanRecurrence(weekdays = listOf(7)))))
+        val alternating = PlanRecurrence(onDays = 1, offDays = 1)
+        val a = draft(listOf("08:00"), start = "2026-03-01", end = null).copy(recurrence = alternating)
+        val b = a.copy(startDate = "2026-03-02")
+        assertFalse(PlanCrossOverlapValidator.hasCollision(a, b))
+        assertTrue(PlanCrossOverlapValidator.hasCollision(a, b.copy(recurrence = PlanRecurrence(onDays = 1, offDays = 2))))
+    }
+
+    @Test fun `recurrence filters a nominal DST gap date before shifting the time`() {
+        val gap = draft(listOf("02:30"), "America/New_York", "2026-03-07", "2026-03-09")
+        val target = draft(listOf("07:30"), start = "2026-03-08", end = "2026-03-08")
+        assertFalse(PlanCrossOverlapValidator.hasCollision(gap.copy(recurrence = PlanRecurrence(onDays = 1, offDays = 1)), target))
+        assertTrue(PlanCrossOverlapValidator.hasCollision(gap.copy(recurrence = PlanRecurrence(onDays = 2, offDays = 1)), target))
     }
     @ParameterizedTest @ValueSource(strings=["2026-03-01","2026-10-25","2011-12-25","1890-01-01"])
     fun `segment algorithm agrees with independent finite daily Java resolver oracle in both directions`(start: String) {

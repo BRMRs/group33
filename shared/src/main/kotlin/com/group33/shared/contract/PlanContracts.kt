@@ -1,5 +1,7 @@
 package com.group33.shared.contract
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -24,12 +26,14 @@ data class MedicationView(
     val photoId: String? = null,
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class ReminderPlanDraft(
     val localTimes: List<String>,
     val startDate: String,
     val executionTimeZoneId: String,
     val endDate: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val recurrence: PlanRecurrence? = null,
 )
 
 @Serializable
@@ -48,6 +52,7 @@ data class ConfirmReminderPlanRequest(
     val timeZoneAcknowledgement: TimeZoneAcknowledgement,
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class ReminderPlanView(
     val id: String,
@@ -61,9 +66,11 @@ data class ReminderPlanView(
     val effectiveFromEpochMillis: Long,
     val confirmedAtEpochMillis: Long,
     val endDate: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val recurrence: PlanRecurrence? = null,
 )
 
 /** Flat wire shape, not an embedded current plan: a revision retains its own text. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class PlanRevisionView(
     val id: String,
@@ -78,6 +85,7 @@ data class PlanRevisionView(
     val confirmedAtEpochMillis: Long,
     val medicationSnapshot: MedicationText,
     val endDate: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val recurrence: PlanRecurrence? = null,
 )
 
 @Serializable

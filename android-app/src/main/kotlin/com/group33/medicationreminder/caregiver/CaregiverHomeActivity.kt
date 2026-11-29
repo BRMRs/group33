@@ -14,6 +14,7 @@ import androidx.core.os.ConfigurationCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -32,6 +33,7 @@ import com.group33.medicationreminder.core.data.contract.TrustedSessionContext
 import com.group33.shared.contract.CareRelationshipStatus
 import com.group33.shared.contract.CareRelationshipView
 import com.google.android.material.snackbar.Snackbar
+import com.google.android.material.color.MaterialColors
 import com.group33.shared.model.UserRole
 import kotlinx.coroutines.launch
 
@@ -67,6 +69,7 @@ class CaregiverHomeActivity : AppCompatActivity() {
         )
         // The content scrolls independently; destinations remain available at the bottom.
         ViewCompat.setAccessibilityHeading(binding.pageTitle, true)
+        ViewCompat.setAccessibilityHeading(binding.c2PlanEmptyTitle, true)
         savedInstanceState?.getString(DESTINATION_KEY)?.let { name ->
             CaregiverDestination.entries.firstOrNull { it.name == name }?.let(viewModel::open)
         }
@@ -81,7 +84,10 @@ class CaregiverHomeActivity : AppCompatActivity() {
             binding.caregiverScroll.scrollTo(0, 0)
             true
         }
-        if (!localDemo) content = OnlineFeatureContent.install(this, binding.featureContent, UserRole.CAREGIVER) { target ->
+        if (!localDemo) content = OnlineFeatureContent.install(
+            this, binding.featureContent, UserRole.CAREGIVER, newPlanAction = binding.caregiverNewPlan,
+            onPendingPhotos = ::showPendingPhotoBadge,
+        ) { target ->
             binding.bottomNavigation.selectedItemId = when (target) {
                 CaregiverDestination.PLANS -> R.id.nav_plans
                 CaregiverDestination.RECORDS -> R.id.nav_records
@@ -102,13 +108,29 @@ class CaregiverHomeActivity : AppCompatActivity() {
         }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (viewModel.state.value.destination == CaregiverDestination.PLANS) finish()
+                if (viewModel.state.value.destination == CaregiverDestination.PLANS) {
+                    if (content?.backToPlanList() != true) finish()
+                }
                 else viewModel.open(CaregiverDestination.PLANS)
             }
         })
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.state.collect(::render)
+            }
+        }
+    }
+
+    private fun showPendingPhotoBadge(count: Int) {
+        val navigation = binding.bottomNavigation
+        if (count == 0) {
+            navigation.removeBadge(R.id.nav_plans)
+        } else {
+            navigation.getOrCreateBadge(R.id.nav_plans).apply {
+                number = count
+                backgroundColor = MaterialColors.getColor(navigation, androidx.appcompat.R.attr.colorError)
+                badgeTextColor = MaterialColors.getColor(navigation, com.google.android.material.R.attr.colorOnError)
+                setContentDescriptionQuantityStringsResource(R.plurals.c2_ui_pending_photo_badge)
             }
         }
     }
@@ -120,6 +142,12 @@ class CaregiverHomeActivity : AppCompatActivity() {
             CaregiverDestination.SETTINGS -> R.id.nav_settings
         }
         binding.bottomNavigation.menu.findItem(selectedItem).isChecked = true
+        val isPlans = state.destination == CaregiverDestination.PLANS
+        binding.caregiverHeader.isVisible = !isPlans
+        binding.currentElderCard.isVisible = !isPlans
+        binding.caregiverContextHeader.isVisible = !isPlans || localDemo
+        binding.pageTitle.isVisible = !isPlans
+        if (isPlans) binding.currentElderValue.dismissDropDown()
         val elder = state.context as? CaregiverNavigationContext.ActiveElder
         renderElderSelector(state.context)
         binding.pageTitle.setText(
@@ -134,7 +162,8 @@ class CaregiverHomeActivity : AppCompatActivity() {
                 CaregiverDestination.SETTINGS -> R.string.caregiver_settings_intro
                 CaregiverDestination.PLANS, CaregiverDestination.RECORDS -> when (state.context) {
                     CaregiverNavigationContext.Unavailable -> R.string.caregiver_context_unavailable
-                    CaregiverNavigationContext.NoActiveElder -> R.string.caregiver_choose_or_pair_elder
+                    CaregiverNavigationContext.NoActiveElder -> if (isPlans)
+                        R.string.caregiver_plans_choose_elder_in_settings else R.string.caregiver_choose_or_pair_elder
                     is CaregiverNavigationContext.ActiveElder -> R.string.caregiver_feature_pending
                 }
             },

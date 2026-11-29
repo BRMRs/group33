@@ -61,6 +61,8 @@ class ChainViewModelTest {
         var resumeResult: Outcome<OnlineCommandRecord> = failure
         var pairingCodeRecovery: Outcome<PairingCodeRecovery> = failure
         var refreshGate: CompletableDeferred<Unit>? = null
+        val failedRefreshElders = mutableSetOf<String>()
+        var refreshCompletion = SyncCompletion.COMPLETE
         val model = ChainViewModel(ChainServices(this, this, this, this, this, MutableStateFlow(scope), trusted, { id ->
             resumedOperationId = id
             pairingCodeRecovery.also { outcome ->
@@ -86,7 +88,8 @@ class ChainViewModelTest {
         override suspend fun refresh(elderId: String): Outcome<SyncSummary> {
             // Model a read whose cancellation cannot complete until its transport returns.
             refreshGate?.let { withContext(NonCancellable) { it.await() } }
-            return Outcome.Success(SyncSummary(checkNotNull(trusted.value).scope, elderId, SyncCompletion.COMPLETE, 1L, null))
+            if (elderId in failedRefreshElders) return failure
+            return Outcome.Success(SyncSummary(checkNotNull(trusted.value).scope, elderId, refreshCompletion, 1L, null))
         }
         override fun observeCommands() = records
         override suspend fun resume(operationId: String): Outcome<OnlineCommandRecord> {
@@ -356,6 +359,59 @@ class ChainViewModelTest {
         f.model.select("rel-b"); runCurrent()
         assertNull(f.model.state.value.browser.details)
         assertEquals(elderB.id, f.model.state.value.browser.items.single().elderId)
+    }
+
+    @Test fun `shared data load failure keeps cached plans and clears on retry or Elder change`() = runTest(dispatcher) {
+        val f = Fixture()
+        runCurrent()
+        f.failedRefreshElders += elderA.id
+        f.model.select("rel-a")
+        runCurrent()
+        assertTrue(f.model.state.value.sharedDataRefreshFailed)
+        assertEquals(elderA.id, f.model.state.value.browser.items.single().elderId)
+
+        f.failedRefreshElders.clear()
+        f.refreshCompletion = SyncCompletion.PARTIAL
+        f.model.refresh()
+        runCurrent()
+        assertTrue(f.model.state.value.sharedDataRefreshFailed)
+
+        f.refreshCompletion = SyncCompletion.COMPLETE
+        f.model.refresh()
+        runCurrent()
+        assertFalse(f.model.state.value.sharedDataRefreshFailed)
+
+        f.failedRefreshElders += elderA.id
+        f.model.refresh()
+        runCurrent()
+        assertTrue(f.model.state.value.sharedDataRefreshFailed)
+        f.model.select("rel-b")
+        runCurrent()
+        assertFalse(f.model.state.value.sharedDataRefreshFailed)
+        assertEquals(elderB.id, f.model.state.value.browser.items.single().elderId)
+    }
+
+    @Test fun `pending photos exclude linked medications and only follow the current authorized Elder`() = runTest(dispatcher) {
+        val f = Fixture()
+        runCurrent()
+        val pending = photo(elderA).copy(id = "new-medication-photo")
+        f.photos.getValue(elderA.id).value = cached(listOf(photo(elderA), pending))
+        assertNull(f.model.state.value.pendingMedicationPhotos())
+
+        f.model.select("rel-a")
+        runCurrent()
+        assertEquals(listOf(pending), f.model.state.value.pendingMedicationPhotos())
+        val meds = f.medications.getValue(elderA.id)
+        meds.value = cached(meds.value.value + meds.value.value.single().copy(id = "new-medication", photoId = pending.id))
+        runCurrent()
+        assertEquals(emptyList<MedicationPhotoView>(), f.model.state.value.pendingMedicationPhotos())
+
+        meds.value = meds.value.copy(access = AccessState.REVOKED)
+        runCurrent()
+        assertNull(f.model.state.value.pendingMedicationPhotos())
+        f.model.select("rel-b")
+        runCurrent()
+        assertEquals(emptyList<MedicationPhotoView>(), f.model.state.value.pendingMedicationPhotos())
     }
 
     @Test fun `browser observation failure hides details and original retry restores them`() = runTest(dispatcher) {

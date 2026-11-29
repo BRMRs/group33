@@ -9,6 +9,12 @@ import android.view.ViewGroup
 import android.widget.*
 import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModelProvider
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
+import androidx.test.espresso.action.ViewActions.replaceText
+import androidx.test.espresso.matcher.RootMatchers.isDialog
+import androidx.test.espresso.matcher.ViewMatchers.withId
+import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.platform.app.InstrumentationRegistry
 import com.group33.medicationreminder.BuildConfig
 import com.group33.medicationreminder.Group33Application
@@ -264,15 +270,24 @@ class ChainOnlineFlowTest {
                 val hash = content.openStream().use { MessageDigest.getInstance("SHA-256").digest(it.readBytes()) }
                     .joinToString("") { "%02x".format(it) }
                 assertEquals(b.getString("photoHash"), hash)
+                val nav = activity.findViewById<com.google.android.material.bottomnavigation.BottomNavigationView>(R.id.bottom_navigation)
                 waitUntil {
                     var exists = false
-                    instrumentation.runOnMainSync { exists = descendants(activity.window.decorView).filterIsInstance<Button>()
-                        .any { it.text == activity.getString(R.string.chain_view_photo_number, 1) } }
+                    instrumentation.runOnMainSync {
+                        exists = activity.findViewById<View>(R.id.c2_photo_inbox_notice)?.isShown == true &&
+                            nav.getBadge(R.id.nav_plans)?.number == 1
+                    }
                     exists
                 }
-                instrumentation.runOnMainSync { descendants(activity.window.decorView).filterIsInstance<Button>()
-                    .single { it.text == activity.getString(R.string.chain_view_photo_number, 1) }.performClick() }
-                click(activity, R.string.browse_create_plan)
+                instrumentation.runOnMainSync { assertTrue(activity.findViewById<View>(R.id.c2_photo_inbox_notice).performClick()) }
+                waitUntil {
+                    var opened = false
+                    instrumentation.runOnMainSync {
+                        val image = activity.findViewById<ImageView>(R.id.c2_inbox_photo)
+                        if (image.isShown && image.isClickable && image.drawable != null) opened = image.performClick()
+                    }
+                    opened
+                }
                 waitUntil {
                     var bound = false
                     instrumentation.runOnMainSync {
@@ -291,12 +306,20 @@ class ChainOnlineFlowTest {
                         .single { it.text.toString() == activity.getString(R.string.c2_plan_save) }
                     assertTrue(save.performClick())
                 }
+                onView(withId(R.id.c2_editor_zone)).inRoot(isDialog()).perform(replaceText("Asia/Shanghai"), closeSoftKeyboard())
+                onView(withText(R.string.c2_ui_confirm_reminder_and_save)).inRoot(isDialog())
+                    .perform(androidx.test.espresso.action.ViewActions.click())
                 val plans = withTimeout(20_000) { s.plans.observePlans(b.getString("elderId")).first { it.access == AccessState.AUTHORIZED && it.value.isNotEmpty() } }
                 assertEquals(1, plans.value.size)
                 val record = s.commands.observeCommands().first().single { it.commandKind == OnlineCommandKind.CONFIRM_PLAN }
                 assertEquals(OnlineCommandState.CONFIRMED, record.state)
                 success(s.commands.resume(record.operationId))
                 assertEquals(1, s.plans.observePlans(b.getString("elderId")).first().value.size)
+                waitUntil {
+                    var cleared = false
+                    instrumentation.runOnMainSync { cleared = nav.getBadge(R.id.nav_plans) == null }
+                    cleared
+                }
                 write(b.put("planId", plans.value.single().id).put("planOperation", record.operationId)
                     .put("caregiverPid", android.os.Process.myPid()))
                 screenshot(activity, "caregiver-plan")
@@ -327,8 +350,7 @@ class ChainOnlineFlowTest {
                 }
                 waitUntil { host!!.state.value.browser.details?.plan?.id == b.getString("planId") }
                 instrumentation.runOnMainSync {
-                    assertEquals(activity.getString(R.string.browse_preview_unavailable),
-                        activity.findViewById<TextView>(R.id.plan_preview_status).text.toString())
+                    assertNull(activity.findViewById<TextView>(R.id.plan_preview_status))
                     assertTrue(descendants(activity.window.decorView).filterIsInstance<PlanEditorView>().none { it.isShown })
                     activity.recreate()
                 }
@@ -521,6 +543,53 @@ class ChainOnlineFlowTest {
                     assertEquals(AuthReadiness.READY, fault.observeSession().first().readiness)
                 } finally { fault.close() }
             }
+            "caregiver-recurring-plans" -> {
+                val data = read()
+                ready()
+                val zone = java.time.ZoneId.of("Asia/Shanghai")
+                val start = java.time.LocalDate.now(zone).plusDays(8)
+                val elderId = data.getString("elderId")
+                val rules = listOf(
+                    com.group33.shared.contract.PlanRecurrence(weekdays = listOf(start.plusDays(1).dayOfWeek.value)),
+                    com.group33.shared.contract.PlanRecurrence(onDays = 2, offDays = 1),
+                )
+                val ids = rules.mapIndexed { index, rule ->
+                    val request = ConfirmReminderPlanRequest(data.getString("photoId"),
+                        MedicationText("Recurrence fixture ${index + 1}", "One demo unit"),
+                        ReminderPlanDraft(listOf("08:00"), start.toString(), zone.id, start.plusDays(4).toString(), rule),
+                        TimeZoneAcknowledgement(zone.id, true, zone.id, null))
+                    val command = success(s.commands.begin(OnlineCommandKind.CONFIRM_PLAN, elderId))
+                    val result = s.plans.confirm(elderId, request, command)
+                    assertTrue("The recurring plan must return a confirmed receipt", result is OnlineCommandResult.Confirmed)
+                    (result as OnlineCommandResult.Confirmed).value.plan.also { assertEquals(rule, it.recurrence) }.id
+                }
+                write(data.put("recurrenceStart", start.toString()).put("weeklyPlan", ids[0]).put("cyclePlan", ids[1]))
+            }
+            "elder-verify-recurring-plans" -> {
+                val data = read()
+                ready()
+                val elderId = data.getString("elderId")
+                val zone = java.time.ZoneId.of("Asia/Shanghai")
+                val start = java.time.LocalDate.parse(data.getString("recurrenceStart"))
+                val weekly = data.getString("weeklyPlan")
+                val cycle = data.getString("cyclePlan")
+                success(s.photos.refresh(elderId))
+                val plans = s.plans.observePlans(elderId).first().value.associateBy { it.id }
+                assertEquals(listOf(start.plusDays(1).dayOfWeek.value), plans.getValue(weekly).recurrence?.weekdays)
+                assertEquals(2, plans.getValue(cycle).recurrence?.onDays)
+                assertEquals(1, plans.getValue(cycle).recurrence?.offDays)
+                val trusted = checkNotNull(s.trusted.value)
+                val expected = listOf(setOf(cycle), setOf(weekly, cycle), emptySet(), setOf(cycle))
+                expected.forEachIndexed { index, due ->
+                    val day = start.plusDays(index.toLong())
+                    val time = java.time.Clock.fixed(day.atStartOfDay(zone).toInstant(), zone)
+                    val snapshot = success(repository.localElderDoses(trusted, time))
+                    assertTrue(snapshot.hasPlanSnapshot)
+                    assertEquals(due, snapshot.occurrences.filter {
+                        it.key.localDate == day.toString() && it.key.planId in setOf(weekly, cycle)
+                    }.map { it.key.planId }.toSet())
+                }
+            }
             "caregiver-live-dose-plan" -> {
                 val b = read()
                 ready()
@@ -677,7 +746,6 @@ class ChainOnlineFlowTest {
                     accepted != null
                 }
                 assertEquals(b.getLong("localTakenAt"), checkNotNull(accepted).serverAcceptedTakenAtEpochMillis)
-                println("Checking overview dose display")
                 fun hasAcceptedText(): Boolean {
                     var found = false
                     instrumentation.runOnMainSync {
@@ -688,11 +756,18 @@ class ChainOnlineFlowTest {
                     }
                     return found
                 }
-                click(activity, R.string.dose_records_refresh)
-                waitUntil { hasAcceptedText() }
                 println("Checking history dose display")
                 nav(activity, R.id.nav_records)
+                click(activity, R.string.dose_records_refresh)
                 waitUntil { hasAcceptedText() }
+                nav(activity, R.id.nav_plans)
+                waitUntil { !hasAcceptedText() }
+                instrumentation.runOnMainSync {
+                    val removed = listOf(R.string.chain_refresh, R.string.chain_recover, R.string.dose_records_refresh)
+                        .map(activity::getString)
+                    assertTrue(descendants(activity.window.decorView).filterIsInstance<Button>()
+                        .none { it.isShown && it.text.toString() in removed })
+                }
             }
             "elder-revoke" -> {
                 val b = read(); ready(); val activity = launch()

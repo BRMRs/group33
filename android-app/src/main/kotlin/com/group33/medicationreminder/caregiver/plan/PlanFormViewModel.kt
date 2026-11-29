@@ -2,13 +2,19 @@ package com.group33.medicationreminder.caregiver.plan
 
 import androidx.lifecycle.ViewModel
 import com.group33.shared.contract.MedicationText
+import com.group33.shared.contract.PlanRecurrence
 import com.group33.shared.contract.ReminderPlanDraft
+import com.group33.shared.contract.daysUntilDose
+import com.group33.shared.contract.isValid
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeParseException
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+
+internal val ALL_PLAN_WEEKDAYS = DayOfWeek.values().toSet()
 
 data class PlanFormInput(
     val displayName: String = "",
@@ -19,24 +25,50 @@ data class PlanFormInput(
     val endDate: String = "",
     val executionTimeZoneId: String = "",
     val dose: PlanDoseInput? = null,
+    val cycle: PlanCycle? = null,
+    val selectedWeekdays: Set<DayOfWeek> = ALL_PLAN_WEEKDAYS,
 )
 
-data class PlanDoseInput(val days: String = "", val dailyDoses: String = "", val pillsPerDose: String = "") {
-    fun pillAmount(): String? {
-        if (!PILL_AMOUNT.matches(pillsPerDose)) return null
-        return pillsPerDose.replace(',', '.').toBigDecimalOrNull()?.takeIf { it.signum() > 0 }
-            ?.stripTrailingZeros()?.toPlainString()
-    }
+data class PlanCycle(val onDays: Int, val offDays: Int)
 
-    private companion object {
-        val PILL_AMOUNT = Regex("[0-9]+(?:[.,][0-9]+)?")
+internal fun PlanFormInput.planRecurrence(): PlanRecurrence? =
+    cycle?.let { PlanRecurrence(onDays = it.onDays, offDays = it.offDays) }
+        ?: selectedWeekdays.takeUnless { it == ALL_PLAN_WEEKDAYS }
+            ?.let { PlanRecurrence(weekdays = it.map(DayOfWeek::getValue).sorted()) }
+
+enum class PlanDoseUnit { PILL, TABLET, GRAM, MILLIGRAM, MILLILITER }
+
+data class PlanDoseInput(
+    val days: String = "",
+    val dailyDoses: String = "",
+    val pillsPerDose: String = "",
+    val unit: PlanDoseUnit = PlanDoseUnit.PILL,
+    // A non-null list holds the amounts for each reminder, in the same order as localTimes.
+    val perTimeAmounts: List<String>? = null,
+) {
+    fun pillAmount(): String? {
+        return parseDoseAmount(pillsPerDose)?.takeIf { it.signum() > 0 }
+            ?.stripTrailingZeros()?.toPlainString()
     }
 }
 
-enum class PlanFormField { NAME, DOSAGE, COURSE_DAYS, DAILY_DOSES, TIMES, START_DATE, END_DATE, TIME_ZONE }
+private val DOSE_AMOUNT = Regex("[0-9]+(?:[.,][0-9]+)?")
+
+internal fun parseDoseAmount(value: String) =
+    value.takeIf(DOSE_AMOUNT::matches)?.replace(',', '.')?.toBigDecimalOrNull()
+
+internal fun defaultReminderTimes(count: Int): List<String>? = when (count) {
+    1 -> listOf("08:00")
+    2 -> listOf("08:00", "19:00")
+    3 -> listOf("08:00", "12:00", "19:00")
+    else -> null
+}
+
+enum class PlanFormField { NAME, DOSAGE, COURSE_DAYS, DAILY_DOSES, TIMES, FREQUENCY, START_DATE, END_DATE, TIME_ZONE }
 enum class PlanFormError {
     REQUIRED, INVALID_TIME, DUPLICATE_TIME, INVALID_DATE, END_BEFORE_START, INVALID_ZONE,
-    INVALID_COURSE_DAYS, INVALID_DAILY_DOSES, DOSE_COUNT_MISMATCH, INVALID_PILL_AMOUNT,
+    INVALID_COURSE_DAYS, INVALID_DAILY_DOSES, DOSE_COUNT_MISMATCH, INVALID_PILL_AMOUNT, DIFFERENT_DOSES_UNSUPPORTED,
+    WEEKDAYS_REQUIRED, INVALID_CYCLE, NO_SCHEDULED_DATES,
 }
 
 /** Locally valid fields only, not an authorized or confirmed plan. */
@@ -54,8 +86,11 @@ class PlanFormViewModel : ViewModel() {
     val state = mutableState.asStateFlow()
 
     fun updateInput(input: PlanFormInput) {
-        // Copy the caller's list so later mutations cannot change an already validated form.
-        mutableState.value = PlanFormState(input.copy(localTimes = input.localTimes.toList()))
+        mutableState.value = PlanFormState(input.copy(
+            localTimes = input.localTimes.toList(),
+            dose = input.dose?.let { it.copy(perTimeAmounts = it.perTimeAmounts?.toList()) },
+            selectedWeekdays = input.selectedWeekdays.toSet(),
+        ))
     }
 
     fun validate(): Boolean {
@@ -74,10 +109,27 @@ class PlanFormViewModel : ViewModel() {
             if (input.startDate.isEmpty()) PlanFormError.REQUIRED else PlanFormError.INVALID_DATE
         if (input.endDate.isNotEmpty() && end == null) errors[PlanFormField.END_DATE] = PlanFormError.INVALID_DATE
         if (start != null && end != null && end < start) errors[PlanFormField.END_DATE] = PlanFormError.END_BEFORE_START
+        val recurrence = input.planRecurrence()
+        if (recurrence != null) {
+            when {
+                !recurrence.isValid() -> errors[PlanFormField.FREQUENCY] =
+                    if (input.cycle == null) PlanFormError.WEEKDAYS_REQUIRED else PlanFormError.INVALID_CYCLE
+                start != null && (end == null || end >= start) -> {
+                    val last = end ?: LocalDate.of(9999, 12, 31)
+                    val wait = checkNotNull(recurrence.daysUntilDose(start, start))
+                    if (wait > last.toEpochDay() - start.toEpochDay()) {
+                        errors[PlanFormField.FREQUENCY] = PlanFormError.NO_SCHEDULED_DATES
+                    }
+                }
+            }
+        }
         input.dose?.let { dose ->
-            if (dose.pillAmount() == null) errors[PlanFormField.DOSAGE] = PlanFormError.INVALID_PILL_AMOUNT
+            when {
+                dose.perTimeAmounts != null -> errors[PlanFormField.DOSAGE] = PlanFormError.DIFFERENT_DOSES_UNSUPPORTED
+                dose.pillAmount() == null -> errors[PlanFormField.DOSAGE] = PlanFormError.INVALID_PILL_AMOUNT
+            }
             val dailyDoses = dose.dailyDoses.toIntOrNull()
-            if (dailyDoses == null || dailyDoses <= 0) {
+            if (dailyDoses == null || dailyDoses !in 1..1440) {
                 errors[PlanFormField.DAILY_DOSES] = PlanFormError.INVALID_DAILY_DOSES
             } else if (dailyDoses != input.localTimes.size) {
                 errors[PlanFormField.DAILY_DOSES] = PlanFormError.DOSE_COUNT_MISMATCH
@@ -97,7 +149,7 @@ class PlanFormViewModel : ViewModel() {
             // Only an empty editor means no instructions; preserve all supplied text for intent identity.
             MedicationText(input.displayName, input.dosageText, input.instructions.takeIf { it.isNotEmpty() }),
             ReminderPlanDraft(input.localTimes.toList(), input.startDate, input.executionTimeZoneId,
-                input.endDate.takeIf { it.isNotEmpty() }),
+                input.endDate.takeIf { it.isNotEmpty() }, recurrence),
         ) else null
         mutableState.value = PlanFormState(input, errors.toMap(), fields)
         return fields != null

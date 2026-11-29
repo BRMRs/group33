@@ -2,6 +2,8 @@ package com.group33.medicationreminder.caregiver.plan
 
 import org.junit.Assert.*
 import org.junit.Test
+import java.time.DayOfWeek
+import com.group33.shared.contract.PlanRecurrence
 
 class PlanFormViewModelTest {
     private val valid = PlanFormInput("Demo medication", "Demo dose", "With fictional meal",
@@ -10,6 +12,53 @@ class PlanFormViewModelTest {
     private fun check(input: PlanFormInput) = PlanFormViewModel().apply {
         updateInput(input)
         validate()
+    }
+
+    @Test fun `a repeating cycle is carried by the save draft`() {
+        val input = valid.copy(cycle = PlanCycle(onDays = 2, offDays = 1))
+        val form = check(input)
+        assertTrue(form.state.value.errors.isEmpty())
+        assertEquals(input.cycle, form.state.value.input.cycle)
+        assertEquals(PlanRecurrence(onDays = 2, offDays = 1), form.state.value.validatedFields?.plan?.recurrence)
+        assertNull(check(input.copy(cycle = null)).state.value.validatedFields!!.plan.recurrence)
+    }
+
+    @Test fun `daily counts one through three have fixed reminder presets`() {
+        assertEquals(listOf("08:00"), defaultReminderTimes(1))
+        assertEquals(listOf("08:00", "19:00"), defaultReminderTimes(2))
+        assertEquals(listOf("08:00", "12:00", "19:00"), defaultReminderTimes(3))
+        assertNull(defaultReminderTimes(4))
+    }
+
+    @Test fun `weekday selections are copied and saved in ISO order`() {
+        val weekdays = linkedSetOf(DayOfWeek.MONDAY, DayOfWeek.SUNDAY)
+        val form = PlanFormViewModel()
+        form.updateInput(valid.copy(selectedWeekdays = weekdays))
+        weekdays.clear()
+
+        assertTrue(form.validate())
+        assertEquals(setOf(DayOfWeek.MONDAY, DayOfWeek.SUNDAY), form.state.value.input.selectedWeekdays)
+        assertEquals(PlanRecurrence(weekdays = listOf(1, 7)), form.state.value.validatedFields?.plan?.recurrence)
+        assertEquals(PlanFormError.WEEKDAYS_REQUIRED,
+            check(valid.copy(selectedWeekdays = emptySet())).state.value.errors[PlanFormField.FREQUENCY])
+        val thursday = "2024-02-29"
+        assertEquals(PlanFormError.NO_SCHEDULED_DATES,
+            check(valid.copy(endDate = thursday, selectedWeekdays = setOf(DayOfWeek.MONDAY)))
+                .state.value.errors[PlanFormField.FREQUENCY])
+        assertNull(check(valid).state.value.validatedFields!!.plan.recurrence)
+    }
+
+    @Test fun `separate amounts remain in the form and cannot be submitted as one amount`() {
+        val amounts = mutableListOf("1", "0.5")
+        val input = valid.copy(dose = PlanDoseInput(dailyDoses = "2", pillsPerDose = "1", perTimeAmounts = amounts))
+        val form = PlanFormViewModel()
+        form.updateInput(input)
+        amounts[1] = "1"
+
+        assertFalse(form.validate())
+        assertNull(form.state.value.validatedFields)
+        assertEquals(PlanFormError.DIFFERENT_DOSES_UNSUPPORTED, form.state.value.errors[PlanFormField.DOSAGE])
+        assertEquals(listOf("1", "0.5"), form.state.value.input.dose?.perTimeAmounts)
     }
 
     @Test fun `valid fields map to existing draft without changing entered text`() {

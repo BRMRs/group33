@@ -1,6 +1,7 @@
 package com.group33.server.plan
 
 import com.group33.shared.contract.ReminderPlanDraft
+import com.group33.shared.contract.includes
 import java.time.*
 import java.time.temporal.ChronoUnit
 import java.util.TreeSet
@@ -28,6 +29,10 @@ internal object PlanSelfOverlapValidator {
             var day = maxOf(start, transition.dateTimeBefore.toLocalDate())
             val last = minOf(end, transition.dateTimeAfter.toLocalDate())
             while (day <= last) {
+                if (!plan.recurrence.includes(start, day)) {
+                    day = day.plusDays(1)
+                    continue
+                }
                 for (time in times) {
                     val nominal = day.atTime(time)
                     if (nominal < transition.dateTimeBefore || nominal >= transition.dateTimeAfter) continue
@@ -35,6 +40,7 @@ internal object PlanSelfOverlapValidator {
                     if (!pendingGapInstants.add(instant)) return true
                     val actual = instant.atZone(zone).toLocalDateTime()
                     if (actual != nominal && actual.toLocalDate() in start..end && actual.toLocalTime() in times
+                        && plan.recurrence.includes(start, actual.toLocalDate())
                         && resolve(actual, zone) == instant) return true
                 }
                 day = day.plusDays(1)

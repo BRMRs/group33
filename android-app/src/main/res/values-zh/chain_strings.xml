@@ -22,7 +22,7 @@
     <string name="chain_current_elder">当前长辈：%1$s</string>
     <string name="chain_no_elder">尚无当前长辈。待同意的申请不提供访问权限。</string>
     <string name="chain_no_plans">尚未加载已确认的计划。</string>
-    <string name="chain_plan">%1$s — %2$s\n%3$s（%4$s）\n%5$s — %6$s · %7$s</string>
+    <string name="chain_plan">%1$s — %2$s\n%3$s\n%4$s — %5$s · %6$s</string>
     <string name="chain_no_end">无结束日期</string>
     <string name="chain_active">已启用</string>
     <string name="chain_inactive">已停用</string>

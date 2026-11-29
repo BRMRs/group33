@@ -1,6 +1,8 @@
 package com.group33.server.plan
 
 import com.group33.shared.contract.ReminderPlanDraft
+import com.group33.shared.contract.daysUntilDose
+import com.group33.shared.contract.isValid
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeParseException
@@ -8,6 +10,7 @@ import java.time.format.DateTimeParseException
 /** Internal diagnostics, not new wire error codes. HTTP mapping belongs to the plan service slice. */
 internal enum class PlanInputFailure {
     REQUIRED, INVALID_LOCAL_TIME, DUPLICATE_LOCAL_TIME, INVALID_DATE, DATE_BEFORE_START, INVALID_TIME_ZONE,
+    INVALID_RECURRENCE, NO_SCHEDULED_DATES,
 }
 
 internal data class PlanInputViolation(val field: String, val failure: PlanInputFailure)
@@ -38,6 +41,18 @@ internal object ReminderPlanInputValidator {
         if (plan.endDate != null && end == null) add(violation("endDate", PlanInputFailure.INVALID_DATE))
         if (start != null && end != null && end < start) {
             add(violation("endDate", PlanInputFailure.DATE_BEFORE_START))
+        }
+        val recurrence = plan.recurrence
+        if (recurrence != null) {
+            if (!recurrence.isValid()) {
+                add(violation("recurrence", PlanInputFailure.INVALID_RECURRENCE))
+            } else if (start != null && (end == null || end >= start)) {
+                val lastDay = end ?: LocalDate.of(9999, 12, 31)
+                val wait = checkNotNull(recurrence.daysUntilDose(start, start))
+                if (wait > lastDay.toEpochDay() - start.toEpochDay()) {
+                    add(violation("recurrence", PlanInputFailure.NO_SCHEDULED_DATES))
+                }
+            }
         }
         // Region/alias IDs from the runtime TZDB, consistent with C2. ZoneId.of alone also accepts offsets.
         if (plan.executionTimeZoneId !in availableZoneIds) {

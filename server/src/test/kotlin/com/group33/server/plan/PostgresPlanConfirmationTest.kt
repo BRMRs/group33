@@ -49,7 +49,7 @@ class PostgresPlanConfirmationTest {
     @BeforeEach fun prepare() {
         cipherKey = Files.readAllBytes(Path.of(required("S2_PG_RECEIPT_KEY_FILE"))); source = dataSource(schema)
         dataSource().connection.use { it.createStatement().use { s -> s.execute("CREATE SCHEMA $schema") } }
-        install(); objects()
+        install(); installRecurrence(); objects()
     }
     @AfterEach fun cleanup() {
         dataSource().connection.use { it.createStatement().use { s -> s.execute("DROP SCHEMA IF EXISTS $schema CASCADE") } }
@@ -66,6 +66,7 @@ class PostgresPlanConfirmationTest {
         }
     }
     private fun sql(text: String) = source.connection.use { c -> c.createStatement().use { it.execute(text) } }
+    private fun installRecurrence() = sql(checkNotNull(javaClass.getResource("/db/migration/V11__plan_recurrence.sql")).readText())
     private fun scalar(text: String) = source.connection.use { c -> c.createStatement().use { it.executeQuery(text).use { r -> check(r.next()); r.getString(1) } } }
     private fun counts() = listOf("medication", "reminder_plan", "reminder_plan_revision", "plan_confirmation_operation")
         .map { scalar("SELECT count(*) FROM $it").toInt() }
@@ -136,7 +137,7 @@ class PostgresPlanConfirmationTest {
         pair();val request=input();val id=operation();val original=accepted(confirm(request,id))
         source.connection.use { connection ->
             connection.autoCommit=false; connection.createStatement().use { s ->
-                s.execute("INSERT INTO reminder_plan_revision SELECT plan_id,2,elder_id,medication_id,ARRAY['09:00'],start_date,end_date,execution_time_zone_id,active,effective_from,confirmed_at,'新文本',dosage_text,instructions FROM reminder_plan_revision WHERE revision=1")
+                s.execute("INSERT INTO reminder_plan_revision SELECT plan_id,2,elder_id,medication_id,ARRAY['09:00'],start_date,end_date,execution_time_zone_id,active,effective_from,confirmed_at,'新文本',dosage_text,instructions,recurrence FROM reminder_plan_revision WHERE revision=1")
                 s.execute("UPDATE medication SET display_name='新文本'; UPDATE reminder_plan SET revision=2,local_times=ARRAY['09:00']")
             };connection.commit()
         }
@@ -301,8 +302,29 @@ class PostgresPlanConfirmationTest {
         // Recreate the same private test schema at v6 to model an existing photo installation.
         source.connection.use { it.createStatement().use { s -> s.execute("DROP SCHEMA $schema CASCADE; CREATE SCHEMA $schema") } }
         install(scripts.dropLast(1));pair();val request=input();assertEquals("1",scalar("SELECT count(*) FROM medication_photo"))
-        install(listOf(scripts.last()));val id=operation();val original=accepted(confirm(request,id));install()
+        install(listOf(scripts.last()));installRecurrence();val id=operation();val original=accepted(confirm(request,id));install()
         assertEquals(original,accepted(confirm(request,id)));assertEquals(listOf(1,1,1,1),counts())
+    }
+
+    @Test fun `recurrence survives a new postgres adapter and retains the original revision`() {
+        pair()
+        val request = input()
+        val weekdays = PlanRecurrence(weekdays = listOf(1, 3, 6))
+        val weekly = request.copy(plan = request.plan.copy(recurrence = weekdays))
+        val key = operation()
+        fun confirmation() = ReminderPlanConfirmationService(store(), objects(), clock, recurrenceEnabled = true)
+        val original = accepted(confirmation().confirm(caregiver, elder.id, key, weekly))
+        val cycle = PlanRecurrence(onDays = 2, offDays = 1)
+        val update = UpdateReminderPlanRequest(1,
+            request.plan.copy(recurrence = cycle), request.timeZoneAcknowledgement)
+        val updated = ReminderPlanMutationService(store(), clock, recurrenceEnabled = true)
+            .update(caregiver, original.plan.id, operation(), update)
+        assertEquals(cycle, assertInstanceOf(PlanMutationResult.Accepted::class.java, updated).view.plan.recurrence)
+        assertEquals(original, accepted(confirmation().confirm(caregiver, elder.id, key, weekly)))
+        store().planReadTransaction { tx ->
+            assertEquals(cycle, tx.plans(elder.id).single().recurrence)
+            assertEquals(listOf(weekdays, cycle), tx.revisions(elder.id).map { it.recurrence })
+        }
     }
 
     private fun control(action:String) {
