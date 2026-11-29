@@ -41,6 +41,9 @@
     <string name="caregiver_active_relationship">有效的照护关系</string>
     <string name="caregiver_preview_relationship">仅用于导航预览的示例长者</string>
     <string name="caregiver_choose_or_pair_elder">请与长者配对，或从有效关系中选择一位长者。</string>
+    <string name="elder_settings_current_time_zone">这台设备的时区为 %1$s。要更改时区，请打开 Android 的日期和时间设置。</string>
+    <string name="elder_settings_select_time_zone">打开日期和时间</string>
+    <string name="elder_settings_time_zone_unavailable">请从 Android 系统设置打开日期和时间，选择时区。</string>
     <string name="caregiver_plans_title">计划</string>
     <string name="caregiver_records_title">记录</string>
     <string name="caregiver_settings_title">设置</string>

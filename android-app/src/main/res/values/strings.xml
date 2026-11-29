@@ -41,6 +41,9 @@
     <string name="caregiver_active_relationship">Active care relationship</string>
     <string name="caregiver_preview_relationship">Sample Elder for navigation preview only</string>
     <string name="caregiver_choose_or_pair_elder">Pair with an Elder or select one from your active relationships to continue.</string>
+    <string name="elder_settings_current_time_zone">This device’s time zone is %1$s. To change it, open Android Date &amp; time and choose a time zone.</string>
+    <string name="elder_settings_select_time_zone">Open Date &amp; time</string>
+    <string name="elder_settings_time_zone_unavailable">Open Date &amp; time from Android Settings to choose a time zone.</string>
     <string name="caregiver_plans_title">Plans</string>
     <string name="caregiver_records_title">Records</string>
     <string name="caregiver_settings_title">Settings</string>

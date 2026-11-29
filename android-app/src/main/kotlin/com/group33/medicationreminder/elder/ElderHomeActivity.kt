@@ -1,6 +1,10 @@
 package com.group33.medicationreminder.elder
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.Lifecycle
@@ -8,6 +12,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.group33.medicationreminder.R
 import com.group33.medicationreminder.databinding.ActivityElderHomeBinding
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import java.time.ZoneId
 import kotlinx.coroutines.launch
 
 class ElderHomeActivity : AppCompatActivity() {
@@ -26,8 +32,9 @@ class ElderHomeActivity : AppCompatActivity() {
             insets
         }
         binding.elderPhotoButton.setOnClickListener {
-            startActivity(android.content.Intent(this, com.group33.medicationreminder.elder.photo.ElderPhotoActivity::class.java))
+            startActivity(Intent(this, com.group33.medicationreminder.elder.photo.ElderPhotoActivity::class.java))
         }
+        binding.elderSettingsButton.setOnClickListener { showSettings() }
         content = com.group33.medicationreminder.integration.OnlineFeatureContent.install(this,
             binding.featureContent, com.group33.shared.model.UserRole.ELDER)
         if (content != null) {
@@ -42,6 +49,22 @@ class ElderHomeActivity : AppCompatActivity() {
         binding.elderHomeHint.visibility = android.view.View.GONE
         binding.elderPhotoButton.isEnabled = false
     }
+
+    private fun showSettings() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.caregiver_settings_title)
+            .setMessage(getString(R.string.elder_settings_current_time_zone, ZoneId.systemDefault().id))
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.elder_settings_select_time_zone) { _, _ ->
+                try {
+                    startActivity(Intent(Settings.ACTION_DATE_SETTINGS))
+                } catch (_: ActivityNotFoundException) {
+                    Toast.makeText(this, R.string.elder_settings_time_zone_unavailable, Toast.LENGTH_LONG).show()
+                }
+            }
+            .show()
+    }
+
     override fun onResume() {
         super.onResume()
         lifecycleScope.launch { elderDoses?.refresh() }
