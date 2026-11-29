@@ -48,17 +48,22 @@ class PlanFormViewModelTest {
         assertNull(check(valid).state.value.validatedFields!!.plan.recurrence)
     }
 
-    @Test fun `separate amounts remain in the form and cannot be submitted as one amount`() {
+    @Test fun `separate amounts save by time and missing or zero amounts are rejected`() {
         val amounts = mutableListOf("1", "0.5")
-        val input = valid.copy(dose = PlanDoseInput(dailyDoses = "2", pillsPerDose = "1", perTimeAmounts = amounts))
+        val doses = linkedMapOf("20:00" to "0.5 mL", "08:00" to "1 mL")
+        val input = valid.copy(dose = PlanDoseInput(dailyDoses = "2", perTimeAmounts = amounts), dosageByTime = doses)
         val form = PlanFormViewModel()
         form.updateInput(input)
-        amounts[1] = "1"
+        amounts[1] = "0"
+        doses.remove("20:00")
 
-        assertFalse(form.validate())
-        assertNull(form.state.value.validatedFields)
-        assertEquals(PlanFormError.DIFFERENT_DOSES_UNSUPPORTED, form.state.value.errors[PlanFormField.DOSAGE])
-        assertEquals(listOf("1", "0.5"), form.state.value.input.dose?.perTimeAmounts)
+        assertTrue(form.validate())
+        val saved = checkNotNull(form.state.value.validatedFields).plan.dosageByTime
+        assertEquals(mapOf("08:00" to "1 mL", "20:00" to "0.5 mL"), saved)
+        assertEquals(listOf("08:00", "20:00"), saved?.keys?.toList())
+        assertEquals(PlanFormError.INVALID_TIMED_DOSES, check(input).state.value.errors[PlanFormField.DOSAGE])
+        assertEquals(PlanFormError.INVALID_TIMED_DOSES,
+            check(input.copy(dosageByTime = saved)).state.value.errors[PlanFormField.DOSAGE])
     }
 
     @Test fun `valid fields map to existing draft without changing entered text`() {

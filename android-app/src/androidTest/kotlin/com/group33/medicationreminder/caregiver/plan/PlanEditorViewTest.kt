@@ -9,13 +9,6 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.TextView
-import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.ViewActions.click
-import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
-import androidx.test.espresso.action.ViewActions.replaceText
-import androidx.test.espresso.matcher.RootMatchers.isDialog
-import androidx.test.espresso.matcher.ViewMatchers.withId
-import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.platform.app.InstrumentationRegistry
 import com.group33.medicationreminder.R
 import org.junit.Assert.*
@@ -119,7 +112,7 @@ class PlanEditorViewTest {
     }
 
     @androidx.test.filters.SdkSuppress(minSdkVersion = 29)
-    @Test fun differentDoseRowsFollowTheirTimeWhenEditedOrRemoved() = withBoundEditor { host, editor, fixture ->
+    @Test fun differentDoseRowsKeepTheirAmountsWhenEditedOrRemovedAndSaveByTime() = withBoundEditor { host, editor, fixture ->
         fun controls() = android.view.inspector.WindowInspector.getGlobalWindowViews().flatMap { descendants(it) }
         fun dose(time: String) = descendants(editor).filterIsInstance<EditText>().single {
             it.contentDescription == host.getString(R.string.c2_editor_slot_amount, time)
@@ -132,16 +125,17 @@ class PlanEditorViewTest {
         onUi {
             controls().filterIsInstance<EditText>().single {
                 it.isShown && it.hint == host.getString(R.string.c2_editor_daily_doses)
-            }.setText("2")
+            }.setText("3")
             controls().filterIsInstance<Button>().single {
                 it.isShown && it.text == host.getString(R.string.c2_editor_dose_different)
             }.performClick()
             controls().single { it.id == R.id.c2_dose_count_confirm }.performClick()
         }
         onUi {
-            assertEquals("08:00\n19:00", field(editor, R.id.c2_editor_times).text.toString())
+            assertEquals("08:00\n12:00\n19:00", field(editor, R.id.c2_editor_times).text.toString())
             assertFalse(field(editor, R.id.c2_editor_pills).isShown)
             dose("08:00").setText("0.5")
+            dose("12:00").setText("1.5")
             descendants(editor).filterIsInstance<Button>().single {
                 it.contentDescription == host.getString(R.string.c2_editor_slot_increase, "19:00")
             }.performClick()
@@ -157,16 +151,17 @@ class PlanEditorViewTest {
             descendants(editor).filterIsInstance<Button>().single {
                 it.contentDescription == host.getString(R.string.c2_editor_remove_named_time, "08:00")
             }.performClick()
-            assertEquals("18:30", field(editor, R.id.c2_editor_times).text.toString())
+            assertEquals("12:00\n18:30", field(editor, R.id.c2_editor_times).text.toString())
             assertEquals("1", dose("18:30").text.toString())
-            val message = host.getString(R.string.c2_editor_different_dose_save_error)
-            assertFalse(descendants(editor).filterIsInstance<TextView>().any { it.isShown && it.text == message })
+            checks(editor).first().isChecked = true
             action(editor).performClick()
         }
         onUi {
-            val message = host.getString(R.string.c2_editor_different_dose_save_error)
-            assertTrue(controls().filterIsInstance<TextView>().any { it.isShown && it.text == message })
-            assertTrue(fixture.calls.isEmpty())
+            assertEquals(1, fixture.calls.size)
+            assertEquals(mapOf(
+                "12:00" to host.getString(R.string.c2_editor_dosage_per_dose, "1.5"),
+                "18:30" to host.getString(R.string.c2_editor_dosage_per_dose, "1"),
+            ), fixture.captured?.plan?.dosageByTime)
         }
     }
 
@@ -384,7 +379,8 @@ class PlanEditorViewTest {
         }
     }
 
-    @Test fun invalidFieldsAndUnacknowledgedZoneDoNotSubmit() = withBoundEditor(elderZone = null) { host, editor, fixture ->
+    @Test fun invalidFieldsDoNotSubmitAndValidPlanUsesShanghaiWhenElderZoneIsUnknown() =
+        withBoundEditor(elderZone = null, draftZone = "") { host, editor, fixture ->
         onUi {
             checks(editor).first().isChecked = true
             field(editor, R.id.c2_editor_name).setText("   ")
@@ -409,21 +405,28 @@ class PlanEditorViewTest {
             assertNull(editor.findViewById<View>(R.id.c2_editor_zone))
             action(editor).performClick()
         }
-        onUi { assertEquals(0, fixture.begins) }
-        onView(withText(android.R.string.cancel)).inRoot(isDialog()).perform(click())
-        onUi {
-            assertEquals(0, fixture.begins)
-            action(editor).performClick()
-        }
-        onView(withId(R.id.c2_editor_zone)).inRoot(isDialog()).perform(replaceText("Europe/London"), closeSoftKeyboard())
-        onView(withText(R.string.c2_ui_confirm_reminder_and_save)).inRoot(isDialog()).perform(click())
         onUi {
             assertEquals(1, fixture.begins)
             val request = checkNotNull(fixture.model.state.value.request)
-            assertEquals("Europe/London", request.plan.executionTimeZoneId)
+            assertEquals("Asia/Shanghai", request.plan.executionTimeZoneId)
+            assertNull(request.timeZoneAcknowledgement.observedElderTimeZoneId)
             assertTrue(request.timeZoneAcknowledgement.mismatchAcknowledged)
         }
     }
+
+    @Test fun configuredReminderZoneAppliesToAnExistingDraftOnSave() =
+        withBoundEditor(planTimeZone = "Europe/London") { _, editor, fixture ->
+            onUi {
+                checks(editor).first().isChecked = true
+                assertTrue(action(editor).performClick())
+            }
+            onUi {
+                val request = checkNotNull(fixture.model.state.value.request)
+                assertEquals("Europe/London", request.plan.executionTimeZoneId)
+                assertEquals("Asia/Shanghai", request.timeZoneAcknowledgement.caregiverTimeZoneId)
+                assertTrue(request.timeZoneAcknowledgement.mismatchAcknowledged)
+            }
+        }
 
     @Test fun structuredDoseSavesOnlyWithMatchingReminderCount() = withBoundEditor(unit = PlanDoseUnit.MILLILITER) { host, editor, fixture ->
         onUi {
@@ -506,6 +509,8 @@ class PlanEditorViewTest {
     private fun withBoundEditor(
         elderZone: String? = "Asia/Shanghai",
         unit: PlanDoseUnit = PlanDoseUnit.PILL,
+        draftZone: String = "Asia/Shanghai",
+        planTimeZone: String? = null,
         test: (PlanEditorDebugActivity, PlanEditorView, PlanEditorFixture) -> Unit,
     ) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -518,9 +523,9 @@ class PlanEditorViewTest {
             onUi {
                 editor = descendants(host.window.decorView).filterIsInstance<PlanEditorView>().single()
                 val form = PlanFormViewModel().apply { updateInput(PlanFormInput("Test name", dose = PlanDoseInput(pillsPerDose = "1", dailyDoses = "1", unit = unit),
-                    localTimes = listOf("08:00"), startDate = "2026-10-29", executionTimeZoneId = "Asia/Shanghai")) }
+                    localTimes = listOf("08:00"), startDate = "2026-10-29", executionTimeZoneId = draftZone)) }
                 editor.bind(host, "Test Elder", com.group33.shared.contract.MedicationPhotoView("test-photo", "elder", "image/png", 1),
-                    bitmap, "Asia/Shanghai", elderZone, form, fixture.model)
+                    bitmap, "Asia/Shanghai", elderZone, form, fixture.model, planTimeZone)
             }
             test(host, editor, fixture)
         } finally { onUi { editor.clear(); host.finish() }; bitmap.recycle() }

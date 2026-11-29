@@ -89,8 +89,9 @@ internal fun nextElderOccurrences(
                         planned.toEpochMilli() < maxOf(plan.effectiveFromEpochMillis, plan.confirmedAtEpochMillis)) {
                         return@mapNotNull null
                     }
+                    val dosage = plan.dosageByTime?.let { it[nominal] ?: return@mapNotNull null } ?: medication.dosageText
                     LocalElderOccurrence(OccurrenceKey(plan.id, day.toString(), nominal), plan.revision,
-                        MedicationText(medication.displayName, medication.dosageText, medication.instructions),
+                        MedicationText(medication.displayName, dosage, medication.instructions),
                         planned.toEpochMilli(), zone.id, resolved.offset.totalSeconds, now.toEpochMilli(), snapshotAt)
                 }
             }.toList()

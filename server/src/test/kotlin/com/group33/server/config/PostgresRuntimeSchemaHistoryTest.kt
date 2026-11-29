@@ -65,6 +65,7 @@ internal class PostgresRuntimeSchemaHistoryTest {
             "plan-confirmation-store-v7.sql", "plan-mutation-store-v8.sql", "occurrence-registration-store-v9.sql")
         names.forEach { sql(checkNotNull(javaClass.getResource("/db/prototypes/$it")).readText()) }
         sql(checkNotNull(javaClass.getResource("/db/migration/V11__plan_recurrence.sql")).readText())
+        sql(checkNotNull(javaClass.getResource("/db/migration/V12__plan_timed_doses.sql")).readText())
         rejects()
         assertNull(scalar("SELECT to_regclass('$schema.group33_schema_history')::text"))
         assertNotNull(PersistenceRuntimeConfiguration().create(environment(false)).pairing)

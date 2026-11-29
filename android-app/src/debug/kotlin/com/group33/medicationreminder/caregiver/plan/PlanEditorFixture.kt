@@ -40,7 +40,8 @@ import kotlinx.coroutines.flow.flowOf
                 OnlineCommandState.CONFIRMED -> OnlineCommandResult.Confirmed(command.operationId,
                     ConfirmReminderPlanResponse(MedicationView("med", elderId, "Demo", "Demo dose", true),
                         ReminderPlanView("plan", elderId, "med", 1, draft.plan.localTimes, draft.plan.startDate,
-                            draft.plan.executionTimeZoneId, true, 1, 1, draft.plan.endDate, draft.plan.recurrence)), cache)
+                            draft.plan.executionTimeZoneId, true, 1, 1, draft.plan.endDate,
+                            draft.plan.recurrence, draft.plan.dosageByTime)), cache)
             }
         }
         override suspend fun resume(operationId: String): Outcome<OnlineCommandRecord> {

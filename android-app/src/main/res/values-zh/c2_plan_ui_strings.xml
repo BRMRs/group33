@@ -5,7 +5,6 @@
     <string name="c2_ui_empty_plan_hint">老人的用药计划会显示在这里</string>
     <string name="c2_ui_shared_data_load_failed">暂时无法更新共享的用药计划和照片。</string>
     <string name="c2_ui_retry_shared_data">重试</string>
-    <string name="c2_ui_view_records">查看服药记录</string>
     <plurals name="c2_ui_pending_photo_notice">
         <item quantity="other">您收到 %d 张老人端传来的药品照片！</item>
     </plurals>
@@ -40,11 +39,6 @@
     <string name="c2_ui_photo_next">下一张</string>
     <string name="c2_ui_photo_first">查看第一张照片</string>
     <string name="c2_ui_other_plans">其他计划</string>
-    <string name="c2_ui_confirm_reminder_time">核对提醒时间</string>
-    <string name="c2_ui_confirm_time_hint">请核对长者端设置中的时区，再确认实际提醒时间。</string>
-    <string name="c2_ui_zone_example_input">例如 Asia/Shanghai</string>
-    <string name="c2_ui_confirm_reminder_and_save">确认并保存</string>
-    <string name="c2_ui_plan_dates">%1$s 至 %2$s</string>
     <string name="c2_ui_back_to_plans">返回计划</string>
     <string name="c2_ui_period">周期规划</string>
     <string name="c2_ui_choose_value">点击设置</string>

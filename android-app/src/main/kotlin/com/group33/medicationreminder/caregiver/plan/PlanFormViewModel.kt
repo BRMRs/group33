@@ -6,6 +6,7 @@ import com.group33.shared.contract.PlanRecurrence
 import com.group33.shared.contract.ReminderPlanDraft
 import com.group33.shared.contract.daysUntilDose
 import com.group33.shared.contract.isValid
+import com.group33.shared.contract.matchesReminderTimes
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneId
@@ -27,6 +28,7 @@ data class PlanFormInput(
     val dose: PlanDoseInput? = null,
     val cycle: PlanCycle? = null,
     val selectedWeekdays: Set<DayOfWeek> = ALL_PLAN_WEEKDAYS,
+    val dosageByTime: Map<String, String>? = null,
 )
 
 data class PlanCycle(val onDays: Int, val offDays: Int)
@@ -46,16 +48,16 @@ data class PlanDoseInput(
     // A non-null list holds the amounts for each reminder, in the same order as localTimes.
     val perTimeAmounts: List<String>? = null,
 ) {
-    fun pillAmount(): String? {
-        return parseDoseAmount(pillsPerDose)?.takeIf { it.signum() > 0 }
-            ?.stripTrailingZeros()?.toPlainString()
-    }
+    fun pillAmount(): String? = positiveDoseAmount(pillsPerDose)
 }
 
 private val DOSE_AMOUNT = Regex("[0-9]+(?:[.,][0-9]+)?")
 
 internal fun parseDoseAmount(value: String) =
     value.takeIf(DOSE_AMOUNT::matches)?.replace(',', '.')?.toBigDecimalOrNull()
+
+internal fun positiveDoseAmount(value: String): String? =
+    parseDoseAmount(value)?.takeIf { it.signum() > 0 }?.stripTrailingZeros()?.toPlainString()
 
 internal fun defaultReminderTimes(count: Int): List<String>? = when (count) {
     1 -> listOf("08:00")
@@ -67,7 +69,7 @@ internal fun defaultReminderTimes(count: Int): List<String>? = when (count) {
 enum class PlanFormField { NAME, DOSAGE, COURSE_DAYS, DAILY_DOSES, TIMES, FREQUENCY, START_DATE, END_DATE, TIME_ZONE }
 enum class PlanFormError {
     REQUIRED, INVALID_TIME, DUPLICATE_TIME, INVALID_DATE, END_BEFORE_START, INVALID_ZONE,
-    INVALID_COURSE_DAYS, INVALID_DAILY_DOSES, DOSE_COUNT_MISMATCH, INVALID_PILL_AMOUNT, DIFFERENT_DOSES_UNSUPPORTED,
+    INVALID_COURSE_DAYS, INVALID_DAILY_DOSES, DOSE_COUNT_MISMATCH, INVALID_PILL_AMOUNT, INVALID_TIMED_DOSES,
     WEEKDAYS_REQUIRED, INVALID_CYCLE, NO_SCHEDULED_DATES,
 }
 
@@ -90,6 +92,7 @@ class PlanFormViewModel : ViewModel() {
             localTimes = input.localTimes.toList(),
             dose = input.dose?.let { it.copy(perTimeAmounts = it.perTimeAmounts?.toList()) },
             selectedWeekdays = input.selectedWeekdays.toSet(),
+            dosageByTime = input.dosageByTime?.toMap(),
         ))
     }
 
@@ -123,10 +126,18 @@ class PlanFormViewModel : ViewModel() {
                 }
             }
         }
+        val timedDosage = input.dosageByTime
+        if (timedDosage != null && !timedDosage.matchesReminderTimes(input.localTimes)) {
+            errors[PlanFormField.DOSAGE] = PlanFormError.INVALID_TIMED_DOSES
+        }
         input.dose?.let { dose ->
+            val amounts = dose.perTimeAmounts
             when {
-                dose.perTimeAmounts != null -> errors[PlanFormField.DOSAGE] = PlanFormError.DIFFERENT_DOSES_UNSUPPORTED
-                dose.pillAmount() == null -> errors[PlanFormField.DOSAGE] = PlanFormError.INVALID_PILL_AMOUNT
+                amounts != null && (timedDosage == null || amounts.size != input.localTimes.size ||
+                    amounts.any { positiveDoseAmount(it) == null }) ->
+                    errors[PlanFormField.DOSAGE] = PlanFormError.INVALID_TIMED_DOSES
+                amounts == null && dose.pillAmount() == null ->
+                    errors[PlanFormField.DOSAGE] = PlanFormError.INVALID_PILL_AMOUNT
             }
             val dailyDoses = dose.dailyDoses.toIntOrNull()
             if (dailyDoses == null || dailyDoses !in 1..1440) {
@@ -149,7 +160,7 @@ class PlanFormViewModel : ViewModel() {
             // Only an empty editor means no instructions; preserve all supplied text for intent identity.
             MedicationText(input.displayName, input.dosageText, input.instructions.takeIf { it.isNotEmpty() }),
             ReminderPlanDraft(input.localTimes.toList(), input.startDate, input.executionTimeZoneId,
-                input.endDate.takeIf { it.isNotEmpty() }, recurrence),
+                input.endDate.takeIf { it.isNotEmpty() }, recurrence, timedDosage?.toSortedMap()),
         ) else null
         mutableState.value = PlanFormState(input, errors.toMap(), fields)
         return fields != null

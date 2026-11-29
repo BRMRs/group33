@@ -34,6 +34,7 @@ data class ReminderPlanDraft(
     val executionTimeZoneId: String,
     val endDate: String? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val recurrence: PlanRecurrence? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val dosageByTime: Map<String, String>? = null,
 )
 
 @Serializable
@@ -67,6 +68,7 @@ data class ReminderPlanView(
     val confirmedAtEpochMillis: Long,
     val endDate: String? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val recurrence: PlanRecurrence? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val dosageByTime: Map<String, String>? = null,
 )
 
 /** Flat wire shape, not an embedded current plan: a revision retains its own text. */
@@ -86,7 +88,12 @@ data class PlanRevisionView(
     val medicationSnapshot: MedicationText,
     val endDate: String? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val recurrence: PlanRecurrence? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val dosageByTime: Map<String, String>? = null,
 )
+
+/** A timed schedule must specify one dosage for every nominal reminder time. */
+fun Map<String, String>.matchesReminderTimes(localTimes: List<String>): Boolean =
+    localTimes.isNotEmpty() && keys == localTimes.toSet() && values.none { it.isNullOrBlank() }
 
 @Serializable
 data class ConfirmReminderPlanResponse(val medication: MedicationView, val plan: ReminderPlanView)

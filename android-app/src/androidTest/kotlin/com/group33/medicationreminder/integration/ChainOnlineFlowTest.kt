@@ -9,12 +9,6 @@ import android.view.ViewGroup
 import android.widget.*
 import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModelProvider
-import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
-import androidx.test.espresso.action.ViewActions.replaceText
-import androidx.test.espresso.matcher.RootMatchers.isDialog
-import androidx.test.espresso.matcher.ViewMatchers.withId
-import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.platform.app.InstrumentationRegistry
 import com.group33.medicationreminder.BuildConfig
 import com.group33.medicationreminder.Group33Application
@@ -306,11 +300,9 @@ class ChainOnlineFlowTest {
                         .single { it.text.toString() == activity.getString(R.string.c2_plan_save) }
                     assertTrue(save.performClick())
                 }
-                onView(withId(R.id.c2_editor_zone)).inRoot(isDialog()).perform(replaceText("Asia/Shanghai"), closeSoftKeyboard())
-                onView(withText(R.string.c2_ui_confirm_reminder_and_save)).inRoot(isDialog())
-                    .perform(androidx.test.espresso.action.ViewActions.click())
                 val plans = withTimeout(20_000) { s.plans.observePlans(b.getString("elderId")).first { it.access == AccessState.AUTHORIZED && it.value.isNotEmpty() } }
                 assertEquals(1, plans.value.size)
+                assertEquals("Asia/Shanghai", plans.value.single().executionTimeZoneId)
                 val record = s.commands.observeCommands().first().single { it.commandKind == OnlineCommandKind.CONFIRM_PLAN }
                 assertEquals(OnlineCommandState.CONFIRMED, record.state)
                 success(s.commands.resume(record.operationId))
@@ -345,11 +337,9 @@ class ChainOnlineFlowTest {
                     host!!.state.value.browser.items.any { it.id == b.getString("planId") }
                 }
                 instrumentation.runOnMainSync {
-                    descendants(activity.window.decorView).filterIsInstance<Button>()
-                        .single { it.text.contains("Fictional medicine") }.performClick()
-                }
-                waitUntil { host!!.state.value.browser.details?.plan?.id == b.getString("planId") }
-                instrumentation.runOnMainSync {
+                    val row = descendants(activity.window.decorView).filterIsInstance<TextView>()
+                        .single { it.isShown && it.text.contains("Fictional medicine") }
+                    assertFalse(row.isClickable)
                     assertNull(activity.findViewById<TextView>(R.id.plan_preview_status))
                     assertTrue(descendants(activity.window.decorView).filterIsInstance<PlanEditorView>().none { it.isShown })
                     activity.recreate()
@@ -360,14 +350,18 @@ class ChainOnlineFlowTest {
                     var selected = false
                     instrumentation.runOnMainSync {
                         host = featureModel(activity as CaregiverHomeActivity)
-                        selected = activity !== previous && host!!.state.value.browser.details?.plan?.id == b.getString("planId") &&
-                            activity.findViewById<TextView>(R.id.plan_details_heading)?.isShown == true
+                        selected = activity !== previous && descendants(activity.window.decorView)
+                            .filterIsInstance<TextView>().any {
+                                it.isShown && !it.isClickable && it.text.contains("Fictional medicine")
+                            }
                     }; selected
                 }
                 waitUntil { !host!!.state.value.busy && host!!.state.value.browser.plans?.isStale == false }
                 instrumentation.waitForIdleSync()
                 screenshot(activity, "caregiver-browser")
-                click(activity, R.string.browse_plan_photo)
+                instrumentation.runOnMainSync {
+                    assertTrue(activity.findViewById<View>(R.id.caregiver_new_plan).performClick())
+                }
                 waitUntil { host!!.state.value.viewed?.metadata?.id == b.getString("photoId") }
                 instrumentation.runOnMainSync {
                     assertTrue(descendants(activity.window.decorView).filterIsInstance<ImageView>().any { it.isShown && it.drawable != null })
@@ -589,6 +583,25 @@ class ChainOnlineFlowTest {
                         it.key.localDate == day.toString() && it.key.planId in setOf(weekly, cycle)
                     }.map { it.key.planId }.toSet())
                 }
+            }
+            "elder-verify-timed-doses" -> {
+                val elderId = read().getString("elderId")
+                ready()
+                success(s.photos.refresh(elderId))
+                val plans = s.plans.observePlans(elderId).first().value
+                val plan = plans.single { it.dosageByTime != null }
+                val doses = checkNotNull(plan.dosageByTime)
+                assertEquals(setOf("08:00", "19:00"), doses.keys)
+                assertTrue(doses.getValue("08:00") in setOf("Pills per dose: 1", "每次 1 粒"))
+                assertTrue(doses.getValue("19:00") in setOf("Pills per dose: 2", "每次 2 粒"))
+                val zone = java.time.ZoneId.of(plan.executionTimeZoneId)
+                val day = java.time.LocalDate.now(zone).plusDays(1)
+                val time = java.time.Clock.fixed(day.atStartOfDay(zone).toInstant(), zone)
+                val snapshot = success(repository.localElderDoses(checkNotNull(s.trusted.value), time))
+                assertTrue(snapshot.hasPlanSnapshot)
+                assertEquals(doses, snapshot.occurrences.filter {
+                    it.key.planId == plan.id && it.key.localDate == day.toString()
+                }.associate { it.key.localTime to it.medication.dosageText })
             }
             "caregiver-live-dose-plan" -> {
                 val b = read()

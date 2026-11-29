@@ -28,6 +28,17 @@ class LiveElderDosesTest {
             Instant.ofEpochMilli(dose.plannedAt + 7_200_000), 47).isEmpty())
     }
 
+    @Test fun eachOccurrenceCarriesTheDosageForItsNominalTimeIncludingADstGap() {
+        val schedule = plan.copy(localTimes = listOf("02:30", "19:00"),
+            dosageByTime = mapOf("19:00" to "1 mL", "02:30" to "0.5 mL"))
+        val now = Instant.parse("2026-03-08T05:00:00Z")
+        val doses = nextElderOccurrences(listOf(schedule), listOf(medicine), now, 45)
+        assertEquals(mapOf("02:30" to "0.5 mL", "19:00" to "1 mL"),
+            doses.associate { it.key.localTime to it.medication.dosageText })
+        val ordinary = nextElderOccurrences(listOf(schedule.copy(dosageByTime = null)), listOf(medicine), now, 45)
+        assertEquals(listOf("1", "1"), ordinary.map { it.medication.dosageText })
+    }
+
     @Test fun firstSyncWithinResponseWindowCreatesDoseButDeadlineDoesNotReopenIt() {
         val planned = Instant.parse("2026-03-08T07:30:00Z")
         val withinWindow = nextElderOccurrences(listOf(plan), listOf(medicine), planned.plusSeconds(600), 45)

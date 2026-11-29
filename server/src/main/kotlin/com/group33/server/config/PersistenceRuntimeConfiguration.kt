@@ -81,8 +81,8 @@ internal class PersistenceRuntimeConfiguration {
                     }
                     if (plansEnabled) {
                         listOf("SELECT id, elder_id, initial_receipt_id, photo_id FROM medication LIMIT 0",
-                            "SELECT id, medication_id, revision, initial_receipt_id, recurrence FROM reminder_plan LIMIT 0",
-                            "SELECT plan_id, revision, display_name, instructions, recurrence FROM reminder_plan_revision LIMIT 0",
+                            "SELECT id, medication_id, revision, initial_receipt_id, recurrence, dosage_by_time FROM reminder_plan LIMIT 0",
+                            "SELECT plan_id, revision, display_name, instructions, recurrence, dosage_by_time FROM reminder_plan_revision LIMIT 0",
                             "SELECT actor_id, operation_id, receipt_payload, rejection_reason, violations FROM plan_confirmation_operation LIMIT 0",
                             "SELECT actor_id, action, operation_id, receipt_revision, receipt_payload, violations FROM plan_mutation_operation LIMIT 0")
                             .forEach { sql -> s.executeQuery(sql).close() }

@@ -28,6 +28,7 @@ internal class PostgresOccurrenceRuntimeTest {
             c.commit()
         }
         sql(checkNotNull(javaClass.getResource("/db/migration/V11__plan_recurrence.sql")).readText())
+        sql(checkNotNull(javaClass.getResource("/db/migration/V12__plan_timed_doses.sql")).readText())
     }
     @AfterEach fun cleanup() {
         dataSource().connection.use { c -> c.createStatement().use { it.execute("DROP SCHEMA IF EXISTS $schema CASCADE") } }

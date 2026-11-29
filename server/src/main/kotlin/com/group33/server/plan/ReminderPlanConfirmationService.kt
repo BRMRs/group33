@@ -25,7 +25,8 @@ internal sealed interface PlanConfirmationResult {
 
 /** Initial confirmation transaction shared by the opt-in HTTP and local PostgreSQL adapters. */
 internal class ReminderPlanConfirmationService(private val store: PlanConfirmationStore, private val objects: PhotoObjectStore,
-    private val clock: Clock = Clock.systemUTC(), private val recurrenceEnabled: Boolean = false) {
+    private val clock: Clock = Clock.systemUTC(), private val recurrenceEnabled: Boolean = false,
+    private val timedDosesEnabled: Boolean = false) {
     fun confirm(actor: AnonymousUser, elderId: String, operationId: UUID, request: ConfirmReminderPlanRequest): PlanConfirmationResult {
         // Detach the decoded collection before validation, hashing, or waiting for the transaction.
         val input = request.copy(plan = request.plan.detached())
@@ -67,7 +68,7 @@ internal class ReminderPlanConfirmationService(private val store: PlanConfirmati
                 val draft = input.plan
                 val plan = ReminderPlanView(UUID.randomUUID().toString(), elderId, medication.id, 1L,
                     canonical.plan.localTimes, draft.startDate, draft.executionTimeZoneId, true, now, now, draft.endDate,
-                    canonical.plan.recurrence)
+                    canonical.plan.recurrence, canonical.plan.dosageByTime)
                 val receipt = PlanConfirmationCopies.receipt(ConfirmReminderPlanResponse(medication, plan))
                 tx.insertMedication(medication)
                 tx.insertPlan(plan)
@@ -105,6 +106,8 @@ internal class ReminderPlanConfirmationService(private val store: PlanConfirmati
         addAll(ReminderPlanInputValidator.validate(input.plan).map { ConfirmationViolation(it.field, it.failure.name) })
         if (input.plan.recurrence != null && !recurrenceEnabled)
             add(ConfirmationViolation("plan.recurrence", "RECURRENCE_UNAVAILABLE"))
+        if (input.plan.dosageByTime != null && !timedDosesEnabled)
+            add(ConfirmationViolation("plan.dosageByTime", "TIMED_DOSES_UNAVAILABLE"))
         val ack = input.timeZoneAcknowledgement
         if (ack.executionTimeZoneId != input.plan.executionTimeZoneId) add(ConfirmationViolation("timeZoneAcknowledgement.executionTimeZoneId", "EXECUTION_ZONE_MISMATCH"))
         val knownZones = ZoneId.getAvailableZoneIds()

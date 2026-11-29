@@ -12,8 +12,11 @@ import java.time.Clock
 @ConditionalOnProperty(name = ["app.plan.enabled"], havingValue = "true")
 internal class ReminderPlanHttpConfiguration {
     @Bean fun reminderPlanMutationService(store: PlanMutationStore, clock: Clock,
-        @Value("\${app.plan.recurrence-enabled:false}") enabled: Boolean) = ReminderPlanMutationService(store, clock, enabled)
+        @Value("\${app.plan.recurrence-enabled:false}") recurrenceEnabled: Boolean,
+        @Value("\${app.plan.timed-doses-enabled:false}") timedDosesEnabled: Boolean) =
+        ReminderPlanMutationService(store, clock, recurrenceEnabled, timedDosesEnabled)
     @Bean fun reminderPlanConfirmationService(store: PlanConfirmationStore, objects: PhotoObjectStore, clock: Clock,
-        @Value("\${app.plan.recurrence-enabled:false}") enabled: Boolean) =
-        ReminderPlanConfirmationService(store, objects, clock, enabled)
+        @Value("\${app.plan.recurrence-enabled:false}") recurrenceEnabled: Boolean,
+        @Value("\${app.plan.timed-doses-enabled:false}") timedDosesEnabled: Boolean) =
+        ReminderPlanConfirmationService(store, objects, clock, recurrenceEnabled, timedDosesEnabled)
 }

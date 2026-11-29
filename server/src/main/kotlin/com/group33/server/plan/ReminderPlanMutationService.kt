@@ -21,15 +21,23 @@ internal sealed interface PlanMutationResult {
 
 /** Current authorization, original receipt, expected revision and prospective version share one guard. */
 internal class ReminderPlanMutationService(private val store: PlanMutationStore, private val clock: Clock = Clock.systemUTC(),
-    private val recurrenceEnabled: Boolean = false) {
+    private val recurrenceEnabled: Boolean = false, private val timedDosesEnabled: Boolean = false) {
     fun update(actor: AnonymousUser, planId: String, operationId: UUID, request: UpdateReminderPlanRequest,
-        recurrenceAware: Boolean = true): PlanMutationResult {
+        recurrenceAware: Boolean = true, timedDosesAware: Boolean = true): PlanMutationResult {
         val input = request.copy(plan = request.plan.detached())
         val canonical = input.copy(plan = input.plan.canonical())
         return mutate(actor, planId, operationId, PlanMutationAction.UPDATE, input.expectedRevision, canonical) { tx, old, medication ->
-            val violations = validate(input) + if ((old.recurrence != null || input.plan.recurrence != null) &&
-                (!recurrenceEnabled || !recurrenceAware)) listOf(ConfirmationViolation("plan.recurrence", "RECURRENCE_UNAVAILABLE"))
-                else emptyList()
+            val violations = buildList {
+                addAll(validate(input))
+                if ((old.recurrence != null || input.plan.recurrence != null) && (!recurrenceEnabled || !recurrenceAware)) {
+                    add(ConfirmationViolation("plan.recurrence", "RECURRENCE_UNAVAILABLE"))
+                }
+                if ((old.dosageByTime != null || input.plan.dosageByTime != null) && (!timedDosesEnabled || !timedDosesAware)) {
+                    add(ConfirmationViolation("plan.dosageByTime", "TIMED_DOSES_UNAVAILABLE"))
+                } else if (old.dosageByTime != null && input.plan.dosageByTime == null && input.medication == null) {
+                    add(ConfirmationViolation("medication.dosageText", "REQUIRED"))
+                }
+            }
             if (violations.isNotEmpty()) return@mutate PlanMutationResult.Rejected(PlanMutationRejection.VALIDATION_FAILED, violations)
             if (old.active && (PlanSelfOverlapValidator.hasCollision(input.plan) || tx.plans(old.elderId).any {
                     it.id != old.id && it.elderId == old.elderId && it.active && it.medicationId == old.medicationId &&
@@ -42,7 +50,7 @@ internal class ReminderPlanMutationService(private val store: PlanMutationStore,
             val now = clock.millis()
             val plan = old.copy(revision = old.revision + 1, localTimes = canonical.plan.localTimes, startDate = input.plan.startDate,
                 endDate = input.plan.endDate, executionTimeZoneId = input.plan.executionTimeZoneId, recurrence = canonical.plan.recurrence,
-                effectiveFromEpochMillis = now, confirmedAtEpochMillis = now)
+                effectiveFromEpochMillis = now, confirmedAtEpochMillis = now, dosageByTime = canonical.plan.dosageByTime)
             tx.updateMedication(updatedMedication)
             tx.updatePlan(plan, old.revision)
             tx.insertRevision(PlanConfirmationCopies.initialRevision(ConfirmReminderPlanResponse(updatedMedication, plan)))

@@ -117,7 +117,8 @@ def run_checks(output, env=None):
         sql('CREATE SCHEMA ' + schema, scoped=False); schema_created = True
         migrations = sorted((ROOT / 'server/src/schemaMigration/resources/db/migration').glob('V*__*.sql'),
                             key=lambda f: int(f.name.split('__')[0][1:]))
-        check('fixture-uses-existing-ten-migrations', [int(f.name.split('__')[0][1:]) for f in migrations] == list(range(1, 11)))
+        versions = [int(f.name.split('__')[0][1:]) for f in migrations]
+        check('fixture-uses-contiguous-release-migrations', bool(versions) and versions == list(range(1, versions[-1] + 1)))
         sql('BEGIN;\n' + '\n'.join(f.read_text() for f in migrations) + '\nCOMMIT;')
         base = start('before-restart'); first_pid = process.pid
         elder = call('elder-login', 201, base, 'POST', '/api/v1/auth/anonymous',

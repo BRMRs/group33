@@ -348,16 +348,15 @@ class ChainViewModelTest {
         assertNull(f.model.state.value.viewed)
     }
 
-    @Test fun `confirmed browser details survive unavailable preview without fabricating empty schedule`() = runTest(dispatcher) {
+    @Test fun `confirmed plan list survives unavailable preview without fabricating empty schedule`() = runTest(dispatcher) {
         val f = Fixture(); runCurrent(); f.model.select("rel-a"); runCurrent()
-        f.model.selectPlan("plan-${elderA.id}"); runCurrent()
         val browser = f.model.state.value.browser
         assertEquals(com.group33.medicationreminder.caregiver.plan.PlanBrowserMessage.RESULTS, browser.message)
         assertEquals(com.group33.medicationreminder.caregiver.plan.PlanPreviewMessage.NO_LOCAL_DATA, browser.previewMessage)
-        assertEquals(photo(elderA).id, browser.details!!.medication!!.photoId)
-        assertEquals("Asia/Shanghai", browser.details!!.plan.executionTimeZoneId)
+        assertEquals(photo(elderA).id, browser.medications!!.value.single().photoId)
+        assertEquals("Asia/Shanghai", browser.items.single().executionTimeZoneId)
         f.model.select("rel-b"); runCurrent()
-        assertNull(f.model.state.value.browser.details)
+        assertEquals(photo(elderB).id, f.model.state.value.browser.medications!!.value.single().photoId)
         assertEquals(elderB.id, f.model.state.value.browser.items.single().elderId)
     }
 
@@ -414,15 +413,14 @@ class ChainViewModelTest {
         assertEquals(emptyList<MedicationPhotoView>(), f.model.state.value.pendingMedicationPhotos())
     }
 
-    @Test fun `browser observation failure hides details and original retry restores them`() = runTest(dispatcher) {
+    @Test fun `browser observation failure hides plans and original retry restores them`() = runTest(dispatcher) {
         val f = Fixture(); runCurrent(); f.model.select("rel-a"); runCurrent()
-        f.model.selectPlan("plan-${elderA.id}"); runCurrent()
         f.failPlanObservation = true
         f.plans.getValue(elderA.id).value = f.plans.getValue(elderA.id).value.copy(isStale = true)
         runCurrent()
         assertTrue(f.model.state.value.browser.observationFailed)
         assertTrue(f.model.state.value.browser.items.isEmpty())
-        assertNull(f.model.state.value.browser.details)
+        assertNull(f.model.state.value.browser.medications)
         assertEquals(AuthReadiness.READY, f.model.state.value.session.readiness)
         f.failPlanObservation = false; f.model.retryPlanObservation(); runCurrent()
         assertEquals(elderA.id, f.model.state.value.browser.items.single().elderId)

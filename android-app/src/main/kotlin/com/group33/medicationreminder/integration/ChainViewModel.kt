@@ -351,7 +351,6 @@ internal class ChainViewModel(private val services: ChainServices,
     }
     fun retryPhotoObservation() { features?.photos?.retryObservation() }
     fun retryPlanObservation() { features?.browser?.retryObservation() }
-    fun selectPlan(id: String?) { features?.browser?.selectPlan(id) }
 
     /** #55 owns content retrieval. This bridge only decodes its actual private bytes. */
     private fun decodePhoto(next: Target, bound: Features, metadata: MedicationPhotoView, content: PhotoContent) {

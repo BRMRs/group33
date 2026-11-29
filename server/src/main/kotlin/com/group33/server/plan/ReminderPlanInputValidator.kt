@@ -3,6 +3,7 @@ package com.group33.server.plan
 import com.group33.shared.contract.ReminderPlanDraft
 import com.group33.shared.contract.daysUntilDose
 import com.group33.shared.contract.isValid
+import com.group33.shared.contract.matchesReminderTimes
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeParseException
@@ -10,7 +11,7 @@ import java.time.format.DateTimeParseException
 /** Internal diagnostics, not new wire error codes. HTTP mapping belongs to the plan service slice. */
 internal enum class PlanInputFailure {
     REQUIRED, INVALID_LOCAL_TIME, DUPLICATE_LOCAL_TIME, INVALID_DATE, DATE_BEFORE_START, INVALID_TIME_ZONE,
-    INVALID_RECURRENCE, NO_SCHEDULED_DATES,
+    INVALID_RECURRENCE, NO_SCHEDULED_DATES, INVALID_TIMED_DOSES,
 }
 
 internal data class PlanInputViolation(val field: String, val failure: PlanInputFailure)
@@ -33,6 +34,9 @@ internal object ReminderPlanInputValidator {
         // Reject duplicates before any later canonicalization. Never deduplicate to make input valid.
         if (plan.localTimes.distinct().size != plan.localTimes.size) {
             add(violation("localTimes", PlanInputFailure.DUPLICATE_LOCAL_TIME))
+        }
+        if (plan.dosageByTime?.matchesReminderTimes(plan.localTimes) == false) {
+            add(violation("dosageByTime", PlanInputFailure.INVALID_TIMED_DOSES))
         }
         val start = parseDate(plan.startDate)
         val end = plan.endDate?.let(::parseDate)

@@ -28,8 +28,9 @@
     <string name="c2_plan_end_date">End date (optional)</string>
     <string name="c2_plan_date_hint">Use YYYY-MM-DD. Both the start and end dates are included.</string>
     <string name="c2_plan_execution_zone">Reminder time zone</string>
-    <string name="c2_plan_zone_comparison">Caregiver time zone: %1$s. Elder time zone: %2$s. Reminder time zone: %3$s.</string>
-    <string name="c2_plan_zone_unknown">Unknown</string>
+    <string name="c2_settings_plan_zone_value">Reminder time zone · %1$s</string>
+    <string name="c2_settings_plan_zone_hint">Use this time zone for new plans for the selected Elder on this device.</string>
+    <string name="c2_settings_plan_zone_example">Example: 08:00 in %1$s is %2$s on this device.</string>
     <string name="c2_plan_photo_required">View the actual medication photo before confirming this plan.</string>
     <string name="c2_plan_required_error">Complete this field.</string>
     <string name="c2_plan_time_error">Enter a valid time in HH:mm format.</string>

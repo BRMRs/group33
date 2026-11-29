@@ -22,7 +22,10 @@
     <string name="c2_editor_dose_same">Same</string>
     <string name="c2_editor_dose_different">Different</string>
     <string name="c2_editor_different_count">%1$s/day / Different doses</string>
-    <string name="c2_editor_different_dose_save_error">Plans with different doses cannot be saved yet.</string>
+    <string name="c2_editor_invalid_timed_dose">Enter a dose greater than zero for each reminder time.</string>
+    <string name="c2_editor_timed_dose_unavailable">This server does not support different doses at different times yet.</string>
+    <string name="c2_editor_timed_dose_summary">Doses vary by reminder time</string>
+    <string name="c2_editor_timed_dose_detail">%1$s · %2$s</string>
     <string name="c2_editor_slot_empty">0</string>
     <string name="c2_editor_slot_amount">Dose at %1$s</string>
     <string name="c2_editor_slot_reduce">Decrease dose at %1$s</string>

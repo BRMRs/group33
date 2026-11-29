@@ -20,6 +20,7 @@ app:
   plan:
     enabled: ${PLAN_ENABLED:false}
     recurrence-enabled: ${PLAN_RECURRENCE_ENABLED:false}
+    timed-doses-enabled: ${PLAN_TIMED_DOSES_ENABLED:false}
   photo:
     enabled: ${PHOTO_ENABLED:false}
     root: ${PHOTO_OBJECT_ROOT:}

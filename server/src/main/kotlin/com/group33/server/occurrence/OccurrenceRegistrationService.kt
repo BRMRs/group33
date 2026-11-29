@@ -3,6 +3,7 @@ package com.group33.server.occurrence
 import com.group33.server.auth.AnonymousUser
 import com.group33.server.pairing.CodeStoreBusy
 import com.group33.server.plan.PlanSelfOverlapValidator
+import com.group33.server.plan.medicationAt
 import com.group33.shared.contract.*
 import com.group33.shared.model.DoseStatus
 import com.group33.shared.model.UserRole
@@ -83,8 +84,10 @@ internal class OccurrenceRegistrationService(private val store: OccurrenceRegist
                         val deadline = Math.addExact(evidence.plannedAtEpochMillis, RESPONSE_WINDOW)
                         val status = when { receivedAt < evidence.plannedAtEpochMillis -> DoseStatus.SCHEDULED
                             receivedAt < deadline -> DoseStatus.DUE; else -> DoseStatus.MISSED }
+                        val medication = revision.medicationAt(evidence.occurrence.localTime)
                         val event = DoseEventView(newId().toString(), elderId, evidence.occurrence, evidence.planRevision,
-                            revision.medicationId, revision.medicationSnapshot, evidence.executionTimeZoneId, evidence.plannedAtEpochMillis,
+                            revision.medicationId, medication,
+                            evidence.executionTimeZoneId, evidence.plannedAtEpochMillis,
                             deadline, evidence, status, emptyList(), receivedAt)
                         val receipt = OccurrenceRegistrationReceipt(evidence.generationId, receivedAt, event)
                         pending += RegisteredOccurrence(actor.installationId, key, receipt)

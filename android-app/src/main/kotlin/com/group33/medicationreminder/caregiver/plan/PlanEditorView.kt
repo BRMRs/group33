@@ -40,7 +40,6 @@ import com.group33.medicationreminder.core.data.contract.OnlineCommandState
 import com.group33.medicationreminder.core.data.contract.RepositoryError
 import com.group33.shared.contract.MedicationPhotoView
 import com.group33.shared.contract.TimeZoneAcknowledgement
-import com.group33.shared.contract.daysUntilDose
 import kotlinx.coroutines.*
 import java.math.BigDecimal
 import java.time.Clock
@@ -114,6 +113,38 @@ class PlanEditorView @JvmOverloads constructor(
             androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
         }
     }
+
+    private fun addFeedbackRow(parent: LinearLayout, icon: Int, title: Int, description: Int) {
+        val row = LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            isBaselineAligned = false
+            background = surface(color(R.color.group33_background))
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+        }
+        val spacing = if (parent.childCount > 1) dp(8) else 0
+        parent.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = spacing })
+        row.addView(ImageView(context).apply {
+            setImageResource(icon)
+            imageTintList = ColorStateList.valueOf(color(R.color.group33_action))
+            background = surface(color(R.color.group33_navigation_selected)).apply {
+                cornerRadius = dp(12).toFloat()
+            }
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(12) })
+        val copy = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        row.addView(copy, LinearLayout.LayoutParams(0, -2, 1f))
+        label(copy, 16f).apply {
+            setText(title)
+            setTypeface(typeface, Typeface.BOLD)
+        }
+        label(copy, 14f).apply {
+            setText(description)
+            setTextColor(color(R.color.group33_text_secondary))
+            setPadding(0, dp(2), 0, 0)
+        }
+    }
+
     private val photo = ImageView(context).apply {
         id = R.id.c2_editor_photo
         scaleType = ImageView.ScaleType.FIT_CENTER
@@ -365,12 +396,15 @@ class PlanEditorView @JvmOverloads constructor(
     private val days = doseSetting(periodSection, PlanFormField.COURSE_DAYS, R.string.c2_editor_course_days,
         R.string.c2_ui_days_value, R.string.c2_editor_no_end)
     init {
-        section(R.string.c2_editor_section_feedback).apply {
-            label(this, 15f).apply {
-                setText(R.string.c2_editor_elder_reminder)
-                setPadding(0, 0, 0, dp(6))
-            }
-            label(this, 15f).setText(R.string.c2_editor_caregiver_feedback)
+        section(R.string.c2_editor_section_feedback, accented = true).apply {
+            addFeedbackRow(
+                this, R.drawable.ic_plan_reminder, R.string.c2_editor_elder_reminder_title,
+                R.string.c2_editor_elder_reminder,
+            )
+            addFeedbackRow(
+                this, R.drawable.ic_navigation_records, R.string.c2_editor_caregiver_feedback_title,
+                R.string.c2_editor_caregiver_feedback,
+            )
         }
     }
     private val notesSection = section(R.string.c2_editor_section_notes)
@@ -411,7 +445,6 @@ class PlanEditorView @JvmOverloads constructor(
     private var doseDialog: BottomSheetDialog? = null
     private var countDialog: AlertDialog? = null
     private var frequencyDialog: BottomSheetDialog? = null
-    private var zoneDialog: AlertDialog? = null
 
     private fun doseSetting(parent: LinearLayout, key: PlanFormField, title: Int, format: Int,
                             empty: Int = R.string.c2_ui_choose_value): EditText {
@@ -1088,7 +1121,7 @@ class PlanEditorView @JvmOverloads constructor(
     /** decodedPhoto must match metadata and have been obtained by the trusted host. */
     fun bind(owner: LifecycleOwner, elderName: String, metadata: MedicationPhotoView?, decodedPhoto: Bitmap?,
              caregiverTimeZone: String?, elderTimeZone: String?,
-             formModel: PlanFormViewModel, saveModel: PlanSaveViewModel) {
+             formModel: PlanFormViewModel, saveModel: PlanSaveViewModel, planTimeZone: String? = null) {
         clear()
         val boundGeneration = generation
         form = formModel; save = saveModel
@@ -1114,7 +1147,9 @@ class PlanEditorView @JvmOverloads constructor(
         }
         instructions.setText(initial.instructions); times.setText(initial.localTimes.joinToString("\n"))
         start.setText(initial.startDate); end.setText(initial.endDate)
-        executionZone = initial.executionTimeZoneId.ifBlank { elderTimeZone.orEmpty() }
+        executionZone = planTimeZone ?: initial.executionTimeZoneId.ifBlank {
+            elderTimeZone?.takeIf { it in ZoneId.getAvailableZoneIds() } ?: DEFAULT_PLAN_TIME_ZONE
+        }
         updating = false
         renderTimes()
         renderFrequency()
@@ -1134,26 +1169,25 @@ class PlanEditorView @JvmOverloads constructor(
                     formModel.updateInput(input())
                     val valid = formModel.validate()
                     val errors = formModel.state.value.errors
-                    if (!valid && errors.keys.any { it != PlanFormField.TIME_ZONE }) {
+                    if (!valid) {
                         if (PlanFormField.NAME in errors) name.requestFocus()
                         else if (PlanFormField.FREQUENCY in errors) {
                             val error = errors.getValue(PlanFormField.FREQUENCY)
                             Snackbar.make(this, errorResource(error), Snackbar.LENGTH_LONG).show()
                         }
-                        else if (errors[PlanFormField.DOSAGE] == PlanFormError.DIFFERENT_DOSES_UNSUPPORTED) {
-                            Snackbar.make(this, R.string.c2_editor_different_dose_save_error, Snackbar.LENGTH_LONG).show()
+                        else if (errors[PlanFormField.DOSAGE] == PlanFormError.INVALID_TIMED_DOSES) {
+                            Snackbar.make(this, R.string.c2_editor_invalid_timed_dose, Snackbar.LENGTH_LONG).show()
                         } else if (PlanFormField.DOSAGE in errors) pills.requestFocus()
+                        else if (PlanFormField.TIME_ZONE in errors) {
+                            Snackbar.make(this, R.string.c2_editor_zone_required, Snackbar.LENGTH_LONG).show()
+                        }
                         return@setOnClickListener
                     }
                     if (!viewed.isChecked || !photo.isShown || photoMetadata == null) {
                         status.isVisible = true
                         status.setText(R.string.c2_plan_photo_required); return@setOnClickListener
                     }
-                    if (valid && caregiverZone == executionZone && elderZone == executionZone) {
-                        submit(owner, saveModel, mismatchAcknowledged = false)
-                    } else {
-                        confirmReminderTime(owner, formModel, saveModel)
-                    }
+                    submit(owner, saveModel)
                 }
                 PlanDisplayAction.NONE -> Unit
             }
@@ -1164,7 +1198,7 @@ class PlanEditorView @JvmOverloads constructor(
                     launch { formModel.state.collect { state ->
                         fields.forEach { (key, edit) ->
                             edit.error = state.errors[key]?.takeUnless {
-                                it == PlanFormError.DIFFERENT_DOSES_UNSUPPORTED
+                                it == PlanFormError.INVALID_TIMED_DOSES
                             }?.let { error ->
                                 context.getString(if (key == PlanFormField.NAME && error == PlanFormError.REQUIRED)
                                     R.string.c2_editor_name_required else errorResource(error))
@@ -1191,7 +1225,6 @@ class PlanEditorView @JvmOverloads constructor(
         countDialog?.dismiss(); countDialog = null
         frequencyDialog?.dismiss(); frequencyDialog = null
         unitMenu?.dismiss(); unitMenu = null
-        zoneDialog?.dismiss(); zoneDialog = null
         rejectionReviewed = false
         form = null; save = null
         binding?.cancel(); binding = null
@@ -1220,92 +1253,33 @@ class PlanEditorView @JvmOverloads constructor(
     }
 
     private fun input(): PlanFormInput {
+        val localTimes = times.text.toString().split('\n').filter { it.isNotEmpty() }
         val dose = PlanDoseInput(days.text.toString(), dailyDoses.text.toString(), pills.text.toString(),
             doseUnit, perTimeAmounts?.toList())
-        val dosageText = dose.takeIf { it.perTimeAmounts == null }?.pillAmount()?.let { amount ->
-            if (dose.unit == PlanDoseUnit.PILL) context.getString(R.string.c2_editor_dosage_per_dose, amount)
-            else context.getString(R.string.c2_editor_dose_with_unit, amount, context.getString(unitLabel(dose.unit)))
-        }.orEmpty()
+        fun dosage(amount: String): String = if (dose.unit == PlanDoseUnit.PILL)
+            context.getString(R.string.c2_editor_dosage_per_dose, amount)
+        else context.getString(R.string.c2_editor_dose_with_unit, amount, context.getString(unitLabel(dose.unit)))
+        val timedDosage = dose.perTimeAmounts?.let { amounts ->
+            localTimes.zip(amounts).mapNotNull { (time, amount) ->
+                positiveDoseAmount(amount)?.let { time to dosage(it) }
+            }.toMap()
+        }
+        val dosageText = if (timedDosage != null) context.getString(R.string.c2_editor_timed_dose_summary)
+            else dose.pillAmount()?.let(::dosage).orEmpty()
         return PlanFormInput(name.text.toString(), dosageText, instructions.text.toString(),
-            times.text.toString().split('\n').filter { it.isNotEmpty() }, start.text.toString(), end.text.toString(),
-            executionZone, dose, cycle, selectedWeekdays)
+            localTimes, start.text.toString(), end.text.toString(),
+            executionZone, dose, cycle, selectedWeekdays, timedDosage)
     }
 
-    private fun confirmReminderTime(owner: LifecycleOwner, formModel: PlanFormViewModel, saveModel: PlanSaveViewModel) {
-        if (zoneDialog?.isShowing == true) return
-        val token = generation
-        val content = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(12), dp(24), dp(12))
-            isFocusableInTouchMode = true
-        }
-        label(content, 14f).setText(R.string.c2_ui_confirm_time_hint)
-        label(content, 14f).apply {
-            setText(R.string.c2_plan_execution_zone)
-            labelFor = R.id.c2_editor_zone
-        }
-        val entry = EditText(context).apply {
-            id = R.id.c2_editor_zone
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            setSingleLine()
-            setHint(R.string.c2_ui_zone_example_input)
-            setText(executionZone)
-            minHeight = dp(48)
-            content.addView(this, LinearLayout.LayoutParams(-1, -2))
-        }
-        val comparison = label(content, 14f).apply {
-            text = reminderTimeComparison(entry.text.toString().trim())
-        }
-        entry.doAfterTextChanged { comparison.text = reminderTimeComparison(it.toString().trim()) }
-        val scroll = ScrollView(context).apply { addView(content) }
-        val dialog = MaterialAlertDialogBuilder(context)
-            .setTitle(R.string.c2_ui_confirm_reminder_time)
-            .setView(scroll)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.c2_ui_confirm_reminder_and_save, null)
-            .create()
-        zoneDialog = dialog
-        dialog.setOnDismissListener { if (zoneDialog === dialog) zoneDialog = null }
-        dialog.show()
-        content.requestFocus()
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            if (token != generation || !owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-                dialog.dismiss()
-                return@setOnClickListener
-            }
-            val candidate = entry.text.toString().trim()
-            if (candidate !in ZoneId.getAvailableZoneIds()) {
-                entry.error = context.getString(R.string.c2_plan_zone_error)
-                return@setOnClickListener
-            }
-            executionZone = candidate
-            formModel.updateInput(input())
-            dialog.dismiss()
-            if (formModel.validate()) submit(owner, saveModel, mismatchAcknowledged = true)
-        }
-    }
-
-    private fun submit(owner: LifecycleOwner, saveModel: PlanSaveViewModel, mismatchAcknowledged: Boolean) {
-        val ack = TimeZoneAcknowledgement(executionZone, mismatchAcknowledged, caregiverZone, elderZone)
-        operation = owner.lifecycleScope.launch { saveModel.save(input(), photoMetadata, ack) }
-    }
-
-    private fun reminderTimeComparison(execution: String): String {
-        val known = ZoneId.getAvailableZoneIds()
-        val unknown = context.getString(R.string.c2_plan_zone_unknown)
-        val summary = context.getString(R.string.c2_plan_zone_comparison,
-            caregiverZone?.takeIf { it in known } ?: unknown, elderZone?.takeIf { it in known } ?: unknown,
-            execution.takeIf { it in known } ?: unknown)
-        val example = runCatching {
-            val draft = input()
-            val startDate = LocalDate.parse(draft.startDate)
-            val first = startDate.plusDays(checkNotNull(draft.planRecurrence().daysUntilDose(startDate, startDate)))
-            val at = first.atTime(LocalTime.parse(draft.localTimes.min())).atZone(ZoneId.of(execution))
-            val format = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm XXX")
-            fun inZone(id: String?) = id?.takeIf { it in known }?.let { at.withZoneSameInstant(ZoneId.of(it)).format(format) } ?: unknown
-            context.getString(R.string.c2_editor_zone_example, at.format(format), inZone(caregiverZone), inZone(elderZone))
-        }.getOrElse { context.getString(R.string.c2_editor_example_pending) }
-        return "$summary\n$example"
+    private fun submit(owner: LifecycleOwner, saveModel: PlanSaveViewModel) {
+        val draft = input()
+        val zone = draft.executionTimeZoneId
+        val knownZones = ZoneId.getAvailableZoneIds()
+        val caregiver = caregiverZone?.takeIf { it in knownZones }
+        val elder = elderZone?.takeIf { it in knownZones }
+        // Save accepts scheduling in the configured zone, including when device zones differ or are unknown.
+        val ack = TimeZoneAcknowledgement(zone, caregiver != zone || elder != zone, caregiver, elder)
+        operation = owner.lifecycleScope.launch { saveModel.save(draft, photoMetadata, ack) }
     }
 
     private fun renderSave(state: PlanSaveState) {
@@ -1324,6 +1298,9 @@ class PlanEditorView @JvmOverloads constructor(
         if (remoteFields.any { it.field == "plan.recurrence" && it.code == "RECURRENCE_UNAVAILABLE" }) {
             status.append("\n" + context.getString(R.string.c2_period_recurrence_unavailable))
         }
+        if (remoteFields.any { it.field == "plan.dosageByTime" && it.code == "TIMED_DOSES_UNAVAILABLE" }) {
+            status.append("\n" + context.getString(R.string.c2_editor_timed_dose_unavailable))
+        }
         action.isEnabled = savePresentation.action != PlanDisplayAction.NONE
         val editable = state.status in setOf(PlanSaveStatus.IDLE, PlanSaveStatus.NOT_SUBMITTED, PlanSaveStatus.REJECTED)
         (fields.values + instructions).forEach { it.isEnabled = editable }
@@ -1336,7 +1313,6 @@ class PlanEditorView @JvmOverloads constructor(
             countDialog?.dismiss()
             frequencyDialog?.dismiss()
             unitMenu?.dismiss()
-            zoneDialog?.dismiss()
         }
         viewed.isEnabled = editable && photoMetadata != null
     }
@@ -1358,7 +1334,7 @@ class PlanEditorView @JvmOverloads constructor(
         PlanFormError.INVALID_DAILY_DOSES -> R.string.c2_editor_invalid_daily_doses
         PlanFormError.DOSE_COUNT_MISMATCH -> R.string.c2_editor_dose_count_mismatch
         PlanFormError.INVALID_PILL_AMOUNT -> R.string.c2_editor_invalid_pill_amount
-        PlanFormError.DIFFERENT_DOSES_UNSUPPORTED -> R.string.c2_editor_different_dose_save_error
+        PlanFormError.INVALID_TIMED_DOSES -> R.string.c2_editor_invalid_timed_dose
         PlanFormError.WEEKDAYS_REQUIRED -> R.string.c2_period_select_weekdays
         PlanFormError.INVALID_CYCLE -> R.string.c2_period_invalid_cycle
         PlanFormError.NO_SCHEDULED_DATES -> R.string.c2_period_no_scheduled_dates

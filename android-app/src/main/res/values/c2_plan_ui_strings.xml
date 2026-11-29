@@ -5,7 +5,6 @@
     <string name="c2_ui_empty_plan_hint">The Elder’s medication plans will appear here</string>
     <string name="c2_ui_shared_data_load_failed">Could not refresh shared medication plans and photos.</string>
     <string name="c2_ui_retry_shared_data">Retry</string>
-    <string name="c2_ui_view_records">View medication records</string>
     <plurals name="c2_ui_pending_photo_notice">
         <item quantity="one">You received %d medication photo from the Elder.</item>
         <item quantity="other">You received %d medication photos from the Elder.</item>
@@ -43,11 +42,6 @@
     <string name="c2_ui_photo_next">Next photo</string>
     <string name="c2_ui_photo_first">View first photo</string>
     <string name="c2_ui_other_plans">Other plans</string>
-    <string name="c2_ui_confirm_reminder_time">Check reminder time</string>
-    <string name="c2_ui_confirm_time_hint">Check the Elder’s time zone in Settings and confirm when this reminder should occur.</string>
-    <string name="c2_ui_zone_example_input">For example, Asia/Shanghai</string>
-    <string name="c2_ui_confirm_reminder_and_save">Confirm and save</string>
-    <string name="c2_ui_plan_dates">%1$s → %2$s</string>
     <string name="c2_ui_back_to_plans">Back to plans</string>
     <string name="c2_ui_period">Course dates</string>
     <string name="c2_ui_choose_value">Set value</string>

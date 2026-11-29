@@ -11,9 +11,11 @@ import java.util.Collections
 private interface OptionalPlanRecurrence {
     @get:JsonInclude(JsonInclude.Include.NON_NULL)
     val recurrence: PlanRecurrence?
+    @get:JsonInclude(JsonInclude.Include.NON_NULL)
+    val dosageByTime: Map<String, String>?
 }
 
-/** Preserve the v1 daily payload and the fingerprints already stored for its commands. */
+/** Preserve the payload and fingerprints for plans without optional scheduling fields. */
 internal fun ObjectMapper.omitAbsentPlanRecurrence() = apply {
     addMixIn(ReminderPlanDraft::class.java, OptionalPlanRecurrence::class.java)
     addMixIn(ReminderPlanView::class.java, OptionalPlanRecurrence::class.java)
@@ -23,9 +25,13 @@ internal fun ObjectMapper.omitAbsentPlanRecurrence() = apply {
 internal fun PlanRecurrence?.detached(): PlanRecurrence? =
     this?.copy(weekdays = weekdays?.let { Collections.unmodifiableList(it.toList()) })
 
+internal fun Map<String, String>?.detachedDosages(): Map<String, String>? =
+    this?.let { Collections.unmodifiableMap(it.toSortedMap()) }
+
 internal fun ReminderPlanDraft.detached(): ReminderPlanDraft =
-    copy(localTimes = localTimes.toList(), recurrence = recurrence.detached())
+    copy(localTimes = localTimes.toList(), recurrence = recurrence.detached(), dosageByTime = dosageByTime.detachedDosages())
 
 internal fun ReminderPlanDraft.canonical(): ReminderPlanDraft =
     copy(localTimes = localTimes.sorted(),
-        recurrence = recurrence?.let { it.copy(weekdays = it.weekdays?.sortedWith(nullsLast(naturalOrder<Int>()))) })
+        recurrence = recurrence?.let { it.copy(weekdays = it.weekdays?.sortedWith(nullsLast(naturalOrder<Int>()))) },
+        dosageByTime = dosageByTime.detachedDosages())

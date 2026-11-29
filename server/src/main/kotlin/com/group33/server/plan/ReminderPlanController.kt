@@ -70,7 +70,8 @@ internal class ReminderPlanController(private val actors: VerifiedPairingActorRe
         val actor = actors.resolve(jwt); noQuery(request)
         val input = decode<UpdateReminderPlanRequest>(body, UpdateReminderPlanRequest::class.java)
         val recurrenceAware = Collections.list(request.getHeaders(ContractProtocol.PLAN_RECURRENCE_HEADER)) == listOf("1")
-        return mutationResult(mutations.update(actor, planId, operation(request), input, recurrenceAware))
+        val timedDosesAware = Collections.list(request.getHeaders(ContractProtocol.PLAN_TIMED_DOSES_HEADER)) == listOf("1")
+        return mutationResult(mutations.update(actor, planId, operation(request), input, recurrenceAware, timedDosesAware))
     }
 
     @PostMapping("/api/v1/reminder-plans/{planId}/deactivate", consumes = [MediaType.APPLICATION_JSON_VALUE])

@@ -12,6 +12,7 @@ import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -29,7 +30,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multi
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch
 
 @SpringBootTest(properties = ["app.plan.enabled=true", "app.plan.recurrence-enabled=true", "app.photo.enabled=true",
-    "app.occurrence.enabled=true", "app.persistence.mode=memory"])
+    "app.plan.timed-doses-enabled=true", "app.occurrence.enabled=true", "app.persistence.mode=memory"])
 @AutoConfigureMockMvc
 internal class PlanRecurrenceHttpTest(@Autowired private val mvc: MockMvc) {
     @TestBean(methodName = "fixturePhotoStore")
@@ -40,9 +41,7 @@ internal class PlanRecurrenceHttpTest(@Autowired private val mvc: MockMvc) {
     private val ack = TimeZoneAcknowledgement(zone.id, false, zone.id, zone.id)
     private fun key() = UUID.randomUUID().toString()
 
-    @Test fun `saved recurrence is read from both roles and off-day occurrences are rejected`() {
-        val elder = http.login(UserRole.ELDER)
-        val caregiver = http.login(UserRole.CAREGIVER)
+    private fun readyPhoto(elder: PairingHttpFixture.Session, caregiver: PairingHttpFixture.Session): MedicationPhotoView {
         val pending = http.request(http.call(caregiver, "POST", PairingHttpFixture.REQUESTS,
             http.json.encodeToString(RequestPairingRequest.serializer(), RequestPairingRequest(http.issue(elder).code))), 201)
         http.relationship(http.call(elder, "POST", "${PairingHttpFixture.REQUESTS}/${pending.id}/accept"))
@@ -55,7 +54,13 @@ internal class PlanRecurrenceHttpTest(@Autowired private val mvc: MockMvc) {
             .header("Authorization", "Bearer ${elder.token}").header(ContractProtocol.IDEMPOTENCY_HEADER, key()))
             .andReturn().response
         assertEquals(201, upload.status)
-        val photo = http.json.decodeFromString<MedicationPhotoView>(upload.contentAsString)
+        return http.json.decodeFromString(upload.contentAsString)
+    }
+
+    @Test fun `saved recurrence is read from both roles and off-day occurrences are rejected`() {
+        val elder = http.login(UserRole.ELDER)
+        val caregiver = http.login(UserRole.CAREGIVER)
+        val photo = readyPhoto(elder, caregiver)
         val confirmPath = "/api/v1/elders/${elder.id}/reminder-plan-confirmations"
         val plansPath = "/api/v1/elders/${elder.id}/reminder-plans"
         val draft = ReminderPlanDraft(listOf("08:00"), "2026-11-29", zone.id, "2026-12-06")
@@ -72,6 +77,7 @@ internal class PlanRecurrenceHttpTest(@Autowired private val mvc: MockMvc) {
         val daily = confirm(draft)
         assertEquals(201, daily.status)
         assertFalse(mapper.readTree(daily.contentAsString).path("plan").has("recurrence"))
+        assertFalse(mapper.readTree(daily.contentAsString).path("plan").has("dosageByTime"))
         val weekly = draft.copy(recurrence = PlanRecurrence(weekdays = listOf(7, 1)))
         val operation = key()
         val saved = accepted(weekly, operation)
@@ -116,9 +122,60 @@ internal class PlanRecurrenceHttpTest(@Autowired private val mvc: MockMvc) {
         assertEquals(cycle, collection.planRevisions.single { it.id == saved.plan.id && it.revision == 2L }.recurrence)
     }
 
-    private fun evidence(plan: ReminderPlanView, date: String): OccurrenceGenerationEvidence {
-        val local = LocalDate.parse(date).atTime(8, 0).atZone(zone)
-        return OccurrenceGenerationEvidence(key(), OccurrenceKey(plan.id, date, "08:00"), plan.revision,
+    @Test fun `timed doses round trip and registration uses the dosage from its retained revision`() {
+        val elder = http.login(UserRole.ELDER)
+        val caregiver = http.login(UserRole.CAREGIVER)
+        val photo = readyPhoto(elder, caregiver)
+        val dosage = linkedMapOf("19:00" to "2 mL", "08:00" to "0.5 mL")
+        val draft = ReminderPlanDraft(dosage.keys.toList(), "2026-11-29", zone.id, dosageByTime = dosage)
+        val input = ConfirmReminderPlanRequest(photo.id, MedicationText("Fictional medicine", "Timed doses"), draft, ack)
+        fun confirm(plan: ReminderPlanDraft, operation: String) = http.call(caregiver, "POST",
+            "/api/v1/elders/${elder.id}/reminder-plan-confirmations",
+            http.json.encodeToString(ConfirmReminderPlanRequest.serializer(), input.copy(plan = plan)), operation)
+        for (invalid in listOf(mapOf("08:00" to "1"), dosage + ("00:00" to "1"), dosage + ("08:00" to " "))) {
+            val response = confirm(draft.copy(dosageByTime = invalid), key())
+            assertEquals(422, response.status)
+            assertTrue(response.contentAsString.contains("INVALID_TIMED_DOSES"))
+        }
+        val operation = key()
+        val response = confirm(draft, operation)
+        assertEquals(201, response.status, response.contentAsString)
+        val original = http.json.decodeFromString<ConfirmReminderPlanResponse>(response.contentAsString).plan
+        assertEquals(dosage, original.dosageByTime)
+        assertEquals(response.contentAsString, confirm(draft.copy(localTimes = draft.localTimes.sorted(),
+            dosageByTime = dosage.toSortedMap()), operation).contentAsString)
+        assertEquals(409, confirm(draft.copy(dosageByTime = dosage + ("19:00" to "3 mL")), operation).status)
+
+        val updated = UpdateReminderPlanRequest(1, draft.copy(dosageByTime = dosage + ("19:00" to "3 mL")), ack)
+        fun update(request: UpdateReminderPlanRequest, aware: Boolean) =
+            mvc.perform(patch("/api/v1/reminder-plans/${original.id}").contentType(MediaType.APPLICATION_JSON)
+                .content(http.json.encodeToString(UpdateReminderPlanRequest.serializer(), request))
+                .header("Authorization", "Bearer ${caregiver.token}")
+                .header(ContractProtocol.IDEMPOTENCY_HEADER, key())
+                .apply { if (aware) header(ContractProtocol.PLAN_TIMED_DOSES_HEADER, "1") }).andReturn().response
+        assertEquals(422, update(updated, aware = false).status)
+        assertEquals(422, update(updated.copy(plan = draft.copy(dosageByTime = null)), aware = true).status)
+        val edited = update(updated, aware = true)
+        assertEquals(200, edited.status, edited.contentAsString)
+        val current = http.json.decodeFromString<UpdateReminderPlanResponse>(edited.contentAsString).plan
+        for (actor in listOf(elder, caregiver)) {
+            val listed = http.call(actor, "GET", "/api/v1/elders/${elder.id}/reminder-plans", null)
+            val plans = http.json.decodeFromString<ReminderPlanCollection>(listed.contentAsString)
+            assertEquals(updated.plan.dosageByTime, plans.items.single().dosageByTime)
+            assertEquals(dosage, plans.planRevisions.single { it.revision == 1L }.dosageByTime)
+        }
+        val events = listOf(evidence(original, "2026-12-02", "08:00"), evidence(original, "2026-12-02", "19:00"),
+            evidence(current, "2026-12-03", "19:00"))
+        val registered = http.call(elder, "POST", "/api/v1/elders/${elder.id}/occurrence-registrations",
+            http.json.encodeToString(OccurrenceRegistrationRequest.serializer(), OccurrenceRegistrationRequest(events)), key())
+        assertEquals(200, registered.status, registered.contentAsString)
+        val receipt = http.json.decodeFromString<OccurrenceRegistrationResponse>(registered.contentAsString)
+        assertEquals(listOf("0.5 mL", "2 mL", "3 mL"), receipt.items.map { it.event.medicationSnapshot.dosageText })
+    }
+
+    private fun evidence(plan: ReminderPlanView, date: String, time: String = "08:00"): OccurrenceGenerationEvidence {
+        val local = LocalDate.parse(date).atTime(LocalTime.parse(time)).atZone(zone)
+        return OccurrenceGenerationEvidence(key(), OccurrenceKey(plan.id, date, time), plan.revision,
             plan.confirmedAtEpochMillis, zone.id, local.toInstant().toEpochMilli(), local.offset.totalSeconds,
             TimeResolutionPolicy.P0_TIME_V1, "recurrence fixture", plan.confirmedAtEpochMillis)
     }

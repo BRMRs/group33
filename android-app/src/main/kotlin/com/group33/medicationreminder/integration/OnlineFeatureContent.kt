@@ -15,6 +15,7 @@ import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.core.widget.NestedScrollView
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.*
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
@@ -32,6 +33,8 @@ import com.group33.medicationreminder.databinding.CaregiverPhotoInboxBinding
 import com.group33.shared.contract.*
 import com.group33.shared.model.UserRole
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
 
 /** Reusable business content in the real role Activities, independent of the login implementation. */
@@ -52,6 +55,7 @@ internal class OnlineFeatureContent private constructor(
     private val inboxView = activity.findViewById<View>(R.id.c2_photo_inbox_screen)
         ?.let(CaregiverPhotoInboxBinding::bind)
     private val photoTriage by lazy { CaregiverPhotoTriage(activity) }
+    private val planTimeZones by lazy { PlanTimeZoneSettings(activity) }
     private var photoFeedback: Snackbar? = null
     private fun dp(n: Int) = (n * activity.resources.displayMetrics.density).toInt()
     private fun section() = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; column.addView(this) }
@@ -66,21 +70,14 @@ internal class OnlineFeatureContent private constructor(
     private val identity = text(column)
     private val status = text(column).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
     private val controls = section()
+    private val planTimeZoneButton = if (role == UserRole.CAREGIVER)
+        button(controls, R.string.c2_plan_execution_zone) { openPlanTimeZoneSettings() } else null
     private val pairing = section()
     private val requests = section()
     private val relationships = section()
     private var renderedRelationships: List<CareRelationshipView>? = null
     private var revokeFeedback: Snackbar? = null
     private val data = section()
-    private val selectedPhoto = section()
-    private val photoPreview = ImageView(activity).apply {
-        adjustViewBounds = true
-        scaleType = ImageView.ScaleType.FIT_CENTER
-        selectedPhoto.addView(this, LinearLayout.LayoutParams(-1, dp(220)))
-    }
-    init {
-        button(selectedPhoto, R.string.browse_create_plan) { model.createPlanForViewedPhoto() }
-    }
     private val editor = PlanEditorView(activity).apply { visibility = View.GONE; column.addView(this) }
     private val doseHost = section()
     private val dosePanel = if (role == UserRole.CAREGIVER && services.caregiverDashboard != null && services.doseEvents != null)
@@ -102,8 +99,6 @@ internal class OnlineFeatureContent private constructor(
     private val editorModels = ViewModelProvider(activity)[CaregiverEditorModels::class.java]
     private var destination = CaregiverDestination.PLANS
     private var signedIn = false
-    private var focusedPlanId: String? = null
-    private var focusedPhotoId: String? = null
 
     init {
         if (role == UserRole.CAREGIVER) {
@@ -151,7 +146,6 @@ internal class OnlineFeatureContent private constructor(
             editorModels.openPhotoInbox(null)
             render(state)
         }
-        else if (state.browser.selectedPlanId != null) model.selectPlan(null)
         else return false
         activity.findViewById<NestedScrollView>(R.id.caregiver_scroll)?.scrollTo(0, 0)
         return true
@@ -169,7 +163,7 @@ internal class OnlineFeatureContent private constructor(
             showNewPlanAction(false)
             editorModels.select(null)
             dosePanel?.clear()
-            editor.clear(); editorKey = null; photoPreview.setImageDrawable(null); column.visibility = View.GONE
+            editor.clear(); editorKey = null; column.visibility = View.GONE
             val clearing = state.signOut == SignOutStatus.CLEARING
             val failed = state.signOut == SignOutStatus.FAILED
             signOutPanel.visibility = if (clearing || failed) View.VISIBLE else View.GONE
@@ -200,21 +194,20 @@ internal class OnlineFeatureContent private constructor(
         val inbox = editorModels.photoInbox.takeIf { plans && active != null }
         val inboxPhotos = inbox?.let { photosFor(it, state, pending) }.orEmpty()
         val elder = state.relationships.firstOrNull { it.id == active?.relationshipId }?.elder
-        val detail = state.browser.details
         val visiblePhoto = state.viewed?.takeIf { photo ->
-            plans && role == UserRole.CAREGIVER && when {
-                inbox != null -> photo.metadata.id == state.photo.selectedPhotoId &&
-                    (state.editorPhotoId == photo.metadata.id || inboxPhotos.any { it.id == photo.metadata.id })
-                else -> photo.metadata.id == detail?.medication?.photoId
-            }
+            plans && role == UserRole.CAREGIVER && inbox != null &&
+                photo.metadata.id == state.photo.selectedPhotoId &&
+                (state.editorPhotoId == photo.metadata.id || inboxPhotos.any { it.id == photo.metadata.id })
         }
         val editing = visiblePhoto != null && state.editorPhotoId == visiblePhoto.metadata.id
         val showingPhotoInbox = inbox != null && !editing
-        val viewingDetails = plans && role == UserRole.CAREGIVER && detail != null
-        val planOverview = plans && role == UserRole.CAREGIVER && active != null && !editing && !viewingDetails && inbox == null
+        val planOverview = plans && role == UserRole.CAREGIVER && active != null && inbox == null
         showNewPlanAction(planOverview)
         showPhotoNotice(if (planOverview) pending?.size ?: 0 else 0)
         controls.isVisible = settings
+        planTimeZoneButton?.isVisible = settings && active != null
+        if (active != null) planTimeZoneButton?.text =
+            activity.getString(R.string.c2_settings_plan_zone_value, planTimeZones.zoneFor(active))
         if (role == UserRole.CAREGIVER) status.isVisible = !plans
         identity.visibility = if (settings) View.VISIBLE else View.GONE
         dosePanel?.show(active.takeIf { records }, elder)
@@ -284,37 +277,29 @@ internal class OnlineFeatureContent private constructor(
         pageContainer?.isVisible = !showingPhotoInbox && (!planOverview || data.childCount > 0)
         planEmptyState?.isVisible = planOverview && state.browser.message == PlanBrowserMessage.EMPTY &&
             !state.browser.loading && data.childCount == 0
-        val detailPhoto = visiblePhoto.takeIf { inbox == null && !editing }
-        selectedPhoto.isVisible = detailPhoto != null
-        if (detailPhoto != null && detailPhoto.metadata.id != focusedPhotoId) scrollTo(selectedPhoto)
-        focusedPhotoId = detailPhoto?.metadata?.id
-        photoPreview.setImageBitmap(detailPhoto?.bitmap)
-        photoPreview.contentDescription = detailPhoto?.let {
-            activity.getString(R.string.c2_editor_photo_description, active?.elderDisplayName.orEmpty())
-        }
         val viewed = visiblePhoto.takeIf { editing }
         val key = viewed?.let { "${it.scope}:${it.generation}:${(state.context as? CaregiverContextState.Active)?.context?.relationshipId}:${it.elderId}:${it.metadata.id}" }
         if (key != editorKey) {
             editorKey = key; editor.clear()
             editor.visibility = if (viewed == null) View.GONE else View.VISIBLE
-            if (viewed != null) {
+            if (viewed != null && active != null) {
                 fun <T : ViewModel> retained(type: Class<T>, name: String, create: () -> T): T =
                     ViewModelProvider(editorModels, object : ViewModelProvider.Factory {
                         @Suppress("UNCHECKED_CAST") override fun <V : ViewModel> create(modelClass: Class<V>) = create() as V
                     })[name, type]
+                val zone = planTimeZones.zoneFor(active)
                 val form = retained(PlanFormViewModel::class.java, "form:$key") {
                     PlanFormViewModel().apply { updateInput(PlanFormInput(localTimes = listOf("08:00"),
-                        startDate = LocalDate.now().toString())) }
+                        startDate = LocalDate.now(ZoneId.of(zone)).toString(), executionTimeZoneId = zone)) }
                 }
                 val save = retained(PlanSaveViewModel::class.java, "save:$key") {
                     PlanSaveViewModel(viewed.elderId, viewed.scope, services.plans, services.commands)
                 }
-                val active = (state.context as? CaregiverContextState.Active)?.context
-                editor.showBackTo(if (inbox != null) R.string.c2_ui_back_to_photos else R.string.c2_ui_back_to_plans) {
+                editor.showBackTo(R.string.c2_ui_back_to_photos) {
                     backToPlanList()
                 }
-                if (active != null) editor.bind(activity, active.elderDisplayName, viewed.metadata, viewed.bitmap,
-                    java.time.ZoneId.systemDefault().id, null, form, save)
+                editor.bind(activity, active.elderDisplayName, viewed.metadata, viewed.bitmap,
+                    ZoneId.systemDefault().id, null, form, save, planTimeZone = zone)
                 scrollTo(editor)
             }
         }
@@ -323,6 +308,58 @@ internal class OnlineFeatureContent private constructor(
                 val child = group.getChildAt(i)
                 if (child is Button && child.text != activity.getString(R.string.chain_logout)) child.isEnabled = !state.busy
             }
+        }
+    }
+
+    private fun openPlanTimeZoneSettings() {
+        val elder = (model.state.value.context as? CaregiverContextState.Active)?.context ?: return
+        val zones = ZoneId.getAvailableZoneIds()
+        val entry = AutoCompleteTextView(activity).apply {
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            setAdapter(ArrayAdapter(activity, android.R.layout.simple_dropdown_item_1line, zones.sorted()))
+            setText(planTimeZones.zoneFor(elder), false)
+            contentDescription = activity.getString(R.string.c2_plan_execution_zone)
+        }
+        val example = TextView(activity)
+        fun updateExample() {
+            val zone = entry.text.toString().trim().takeIf { it in zones }?.let(ZoneId::of)
+            example.isVisible = zone != null
+            if (zone == null) return
+            val at = LocalDate.now(zone).atTime(8, 0).atZone(zone)
+                .withZoneSameInstant(ZoneId.systemDefault())
+            example.text = activity.getString(R.string.c2_settings_plan_zone_example,
+                zone.id, at.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")))
+        }
+        val input = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(8), dp(24), 0)
+            addView(entry, LinearLayout.LayoutParams(-1, -2))
+            addView(example, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        }
+        entry.doAfterTextChanged { updateExample() }
+        updateExample()
+        val dialog = MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.c2_plan_execution_zone)
+            .setMessage(R.string.c2_settings_plan_zone_hint)
+            .setView(input)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.c2_plan_save, null)
+            .show()
+        dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+            val current = (model.state.value.context as? CaregiverContextState.Active)?.context
+            if (destination != CaregiverDestination.SETTINGS || current == null || !elder.isCurrentFor(current)) {
+                dialog.dismiss()
+                return@setOnClickListener
+            }
+            val zone = entry.text.toString().trim()
+            if (zone !in zones) {
+                entry.error = activity.getString(R.string.c2_plan_zone_error)
+                return@setOnClickListener
+            }
+            planTimeZones.setZone(elder, zone)
+            planTimeZoneButton?.text = activity.getString(R.string.c2_settings_plan_zone_value, zone)
+            dialog.dismiss()
         }
     }
 
@@ -594,38 +631,8 @@ internal class OnlineFeatureContent private constructor(
 
     private fun renderCaregiverPlans(state: ChainUi, browserMessage: PlanBrowserMessage) {
         val browser = state.browser
-        val details = browser.details
-        if (details != null) {
-            val card = planCard(data)
-            planAction(card, R.string.browse_close_details) { backToPlanList() }
-            heading(card, R.string.browse_plan_details).id = R.id.plan_details_heading
-            details.medication?.let { medication ->
-                heading(card).text = medication.displayName
-                text(card).text = medication.dosageText
-                medication.instructions?.let { text(card).text = it }
-            } ?: text(card, R.string.browse_medication_unknown)
-            val plan = details.plan
-            text(card).text = plan.localTimes.sorted().joinToString("  ·  ")
-            recurrenceSummary(plan)?.let { text(card).text = it }
-            text(card).text = activity.getString(R.string.c2_ui_plan_dates, plan.startDate,
-                plan.endDate ?: activity.getString(R.string.chain_no_end))
-            text(card, if (plan.active) R.string.chain_active else R.string.chain_inactive)
-            val photoId = details.medication?.photoId
-            if (photoId != null && state.photo.photos.any { it.id == photoId }) {
-                planAction(card, R.string.browse_plan_photo) {
-                    if (model.state.value.viewed?.metadata?.id == photoId) scrollTo(selectedPhoto)
-                    else model.viewPhoto(photoId)
-                }
-                if (state.photo.selectedPhotoId == photoId) renderPhotoResult(state, card)
-            }
-            planAction(card, R.string.c2_ui_view_records) { navigate(CaregiverDestination.RECORDS) }
-            if (focusedPlanId != plan.id) scrollTo(data)
-            focusedPlanId = plan.id
-        } else {
-            focusedPlanId = null
-            renderPlanSchedule(state, browserMessage)
-            renderSharedDataRetry(state, data)
-        }
+        renderPlanSchedule(state, browserMessage)
+        renderSharedDataRetry(state, data)
         if (listOfNotNull(browser.plans, browser.medications).any { it.isStale && it.hasLocalData })
             text(data, R.string.chain_stale)
         if (browser.previewMessage == PlanPreviewMessage.RESULTS) {
@@ -658,11 +665,12 @@ internal class OnlineFeatureContent private constructor(
         message?.let { text(data, it).id = R.id.plan_browser_status }
         if (browser.observationFailed) planAction(data, R.string.browse_retry_observation) { model.retryPlanObservation() }
         val medications = browser.medications?.value.orEmpty().associateBy { it.id }
-        fun showPlan(card: LinearLayout, plan: ReminderPlanView) {
+        fun showPlan(card: LinearLayout, plan: ReminderPlanView, time: String? = null) {
             val medication = medications[plan.medicationId]
             val name = medication?.displayName ?: activity.getString(R.string.browse_medication_unknown)
-            planAction(card, R.string.browse_plan_details) { model.selectPlan(plan.id) }.apply {
-                text = listOfNotNull(name, medication?.dosageText, recurrenceSummary(plan)).joinToString("\n")
+            text(card).apply {
+                text = listOfNotNull(name, time?.let { plan.dosageByTime?.get(it) } ?: medication?.dosageText,
+                    recurrenceSummary(plan)).joinToString("\n")
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL
                 textSize = 16f
             }
@@ -674,7 +682,7 @@ internal class OnlineFeatureContent private constructor(
             .forEach { (time, plans) ->
                 val card = planCard(data)
                 heading(card).text = time
-                plans.forEach { showPlan(card, it) }
+                plans.forEach { showPlan(card, it, time) }
             }
         if (other.isNotEmpty()) {
             val card = planCard(data)
@@ -689,6 +697,9 @@ internal class OnlineFeatureContent private constructor(
             plan.localTimes.joinToString(", "), plan.startDate,
             plan.endDate ?: activity.getString(R.string.chain_no_end),
             activity.getString(if (plan.active) R.string.chain_active else R.string.chain_inactive))
+        plan.dosageByTime?.toSortedMap()?.forEach { (time, dosage) ->
+            text(data).text = activity.getString(R.string.c2_editor_timed_dose_detail, time, dosage)
+        }
         recurrenceSummary(plan)?.let { text(data).text = it }
         medication.instructions?.let { text(data).text = it }
     }
@@ -710,7 +721,6 @@ internal class OnlineFeatureContent private constructor(
         dosePanel?.clear()
         editor.clear()
         hidePhotoInbox()
-        photoPreview.setImageDrawable(null)
     }
     companion object {
         fun install(activity: AppCompatActivity, host: FrameLayout, role: UserRole,

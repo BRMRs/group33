@@ -16,7 +16,7 @@ Caregiver contact requires a separate Taken / Not taken / Unable to confirm entr
 
 ## Consequences
 
-- A time-zone mismatch or unknown zone requires explicit caregiver confirmation with a converted example.
+- For new plans, Caregiver Settings show the selected Elder's reminder time zone and a converted example. The setting defaults to `Asia/Shanghai` and is local to the caregiver installation and Elder relationship. Saving a plan confirms its selected execution time zone even when a device time zone differs or is unknown.
 - The data model must retain planned time, report time, and synchronization time distinctly enough to explain outcomes.
 - Complex recurrence, automatic travel-time-zone migration, and clock-tamper detection are outside P0.
 
