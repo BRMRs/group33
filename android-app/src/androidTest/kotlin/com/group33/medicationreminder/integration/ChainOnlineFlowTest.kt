@@ -727,10 +727,14 @@ class ChainOnlineFlowTest {
                     java.time.Instant.ofEpochMilli(nextAt + 1), java.time.ZoneOffset.UTC)
                 app.elderDoses.setClockForTest(nextClock)
                 app.elderDoses.refresh()
-                withTimeout(20_000) {
-                    app.elderDoses.state.first { state ->
-                        state.due?.occurrences?.any { it.plannedAt == nextAt } == true
+                val nextDeadline = android.os.SystemClock.elapsedRealtime() + 20_000
+                while (app.elderDoses.state.value.due?.occurrences?.any { it.plannedAt == nextAt } != true) {
+                    if (android.os.SystemClock.elapsedRealtime() >= nextDeadline) {
+                        val snapshot = success(repository.localElderDoses(trusted, nextClock)).occurrences
+                        fail("No due for nextAt=$nextAt state=${app.elderDoses.state.value} " +
+                            "occurrences=${snapshot.map { it.plannedAt to it.snoozedUntil to it.takenAt }}")
                     }
+                    delay(100)
                 }
                 click(activity, R.string.elder_action_remind_later)
                 var snooze: com.group33.medicationreminder.core.reminder.ReminderActionRow? = null
@@ -750,10 +754,13 @@ class ChainOnlineFlowTest {
                 app.elderDoses.setClockForTest(java.time.Clock.fixed(
                     java.time.Instant.ofEpochMilli(helpAt), java.time.ZoneOffset.UTC))
                 app.elderDoses.refresh()
-                withTimeout(20_000) {
-                    app.elderDoses.state.first { state ->
-                        state.due?.occurrences?.any { it.plannedAt == nextAt } == true
+                val helpDeadline = android.os.SystemClock.elapsedRealtime() + 20_000
+                while (app.elderDoses.state.value.due?.occurrences?.any { it.plannedAt == nextAt } != true) {
+                    if (android.os.SystemClock.elapsedRealtime() >= helpDeadline) {
+                        fail("No snoozed due for nextAt=$nextAt helpAt=$helpAt state=${app.elderDoses.state.value} " +
+                            "rows=${runtime.active().map { it.plannedAtEpochMillis to it.state to it.snoozedUntilEpochMillis }}")
                     }
+                    delay(100)
                 }
                 val groupRow = runtime.active().single { it.plannedAtEpochMillis == nextAt }
                 assertTrue(com.group33.medicationreminder.core.reminder.ReminderCoordinator(app)
