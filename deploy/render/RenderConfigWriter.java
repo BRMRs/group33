@@ -12,7 +12,8 @@ public final class RenderConfigWriter {
     private static final String SCHEMA_GATE = "app.persistence.require-versioned-schema";
     private static final Set<String> KEYS = Set.of("app.persistence.jdbc-url", "app.persistence.schema",
         "app.persistence.username", "app.persistence.password", "app.jwt.secret", "app.supabase.project-ref",
-        "app.photo.supabase.origin", "app.photo.supabase.bucket");
+        "app.photo.supabase.origin", "app.photo.supabase.bucket", "app.occurrence.enabled",
+        "app.dose-group.enabled", "app.help.enabled");
     private static byte[] decode(String name, int max) {
         String value = Objects.requireNonNull(System.getenv(name));
         if (value.length() > ((max + 2) / 3) * 4) throw new IllegalArgumentException();

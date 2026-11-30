@@ -3,7 +3,8 @@ from pathlib import Path
 import argparse,base64,os,stat,sys
 PROJECT=Path(__file__).resolve().parents[2]
 KEYS={'app.persistence.jdbc-url','app.persistence.schema','app.persistence.username','app.persistence.password',
-      'app.jwt.secret','app.supabase.project-ref','app.photo.supabase.origin','app.photo.supabase.bucket'}
+      'app.jwt.secret','app.supabase.project-ref','app.photo.supabase.origin','app.photo.supabase.bucket',
+      'app.occurrence.enabled','app.dose-group.enabled','app.help.enabled'}
 SCHEMA_GATE='app.persistence.require-versioned-schema'
 # These original local-fixture settings are deliberately selected by the Render bootstrap instead.
 BOOTSTRAP_KEYS={'server.address','server.port','app.persistence.mode','app.persistence.ssl-root-cert',
