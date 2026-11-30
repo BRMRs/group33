@@ -144,3 +144,9 @@ XinyanXue prepared explicit project-scoped PostgreSQL TLS and private Storage ru
 
 2026-11-25 — BRMRs / S1 (agent-assisted), Refs #16 / #80 / #118: restore the existing S2 Supabase runtime as a current-main landing candidate on #79. Preserve applied V1–V10 and current dose/occurrence/schema prerequisites; keep unmerged index V11 in #102 and cloud history gate in #104. Add eight mode/prerequisite integration controls and two managed-schema/dose startup regressions, retaining original factory/private-file/photo configuration tests and historical provider evidence attribution. No cloud operation, secret export, migration or self-approval.
  f3828544a91fdba58522fe9c031d5f08406d02d7
+### S2 Render test deployment candidate — 2026-10-29
+
+XinyanXue prepared the isolated server/Shared Docker build, pinned Java17 images, private runtime export/bootstrap and fail-closed/exec regressions. Refs #16; [scope/evidence](docs/evidence/S2_RENDER_TEST_DEPLOYMENT.md) and [setup](docs/RENDER_TEST_DEPLOYMENT.md). Retains #80 and the merged S1 Room contribution without claiming their authorship. Actual Render/device acceptance and non-author deployment/security review remain pending.
+
+2026-11-25 — BRMRs / S1 (agent-assisted), Refs #16 / #83 / #118: restore the original isolated Render container and private bootstrap as a landing candidate on the current Supabase runtime. Preserve current root preview Dockerfile/ignore/runtime, add a Dockerfile-specific private allowlist/context fixture from the existing #104 reconciliation. Historical Render results retain original attribution; no cloud resource, secret, deploy or self-approval.
+ 6155c20ec1fb1a1490d5f23c42ad6c841395be72
