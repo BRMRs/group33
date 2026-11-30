@@ -23,7 +23,7 @@ jobs:
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
         run: |
           set -euo pipefail
-          if [[ "$HEAD_REF" != *-ui-* && ",$LABELS," != *",ui-only,"* ]]; then
+          if [[ "$HEAD_REF" != feature/*-ui-* && ",$LABELS," != *",ui-only,"* ]]; then
             echo "Not a UI-only pull request; skipping the path guard."
             exit 0
           fi
