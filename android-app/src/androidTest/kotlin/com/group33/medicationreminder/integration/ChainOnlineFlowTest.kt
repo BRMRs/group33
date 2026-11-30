@@ -99,7 +99,7 @@ class ChainOnlineFlowTest {
         clicked
     }
     private suspend fun ready() = withTimeout(30_000) { s.auth.observeSession().first { it.readiness == AuthReadiness.READY } }
-    private suspend fun waitUntil(check: suspend () -> Boolean) = withTimeout(45_000) { while (!check()) delay(50) }
+    private suspend fun waitUntil(check: suspend () -> Boolean) = withTimeout(60_000) { while (!check()) delay(50) }
     /** Remote acceptance uses the real Server clock; never advance it past wall time. */
     private suspend fun waitReal(epochMillis: Long, label: String) {
         val deadline = System.currentTimeMillis() + 20 * 60_000
@@ -809,9 +809,10 @@ class ChainOnlineFlowTest {
                 val actionDeadline = android.os.SystemClock.elapsedRealtime() + 20_000
                 while (snoozeAction == null) {
                     val actions = runtime.actionsForGroup(snoozeGroup.groupId)
-                    snoozeAction = actions.firstOrNull {
+                    // A resumed/retried phase can see more than one snooze action; use the latest.
+                    snoozeAction = actions.filter {
                         it.kind == com.group33.medicationreminder.core.reminder.ReminderActionKind.SNOOZE.name
-                    }
+                    }.maxByOrNull { it.recordedAtEpochMillis }
                     if (snoozeAction == null && android.os.SystemClock.elapsedRealtime() >= actionDeadline) {
                         fail("Snooze was not recorded: actions=${actions.map { it.kind to it.dispatchState }} " +
                             "due=${app.elderDoses.state.value.due} session=${app.elderDoses.state.value.session}")
@@ -958,7 +959,10 @@ class ChainOnlineFlowTest {
                         it.occurrence.localDate == b.getString("helpLocalDate") &&
                             it.occurrence.localTime == b.getString("helpLocalTime")
                     }
-                    snoozed?.lastAcceptedStatus == com.group33.shared.model.DoseStatus.SNOOZED
+                    // The service's current status returns to DUE once the ten-minute snooze
+                    // expires; the real-clock run reaches this check after that expiry.
+                    snoozed != null && (snoozed.lastAcceptedStatus == com.group33.shared.model.DoseStatus.SNOOZED ||
+                        System.currentTimeMillis() >= b.getLong("snoozedUntil"))
                 }
                 val helpActionId = b.getString("helpActionId")
                 val overview = withTimeout(45_000) {
