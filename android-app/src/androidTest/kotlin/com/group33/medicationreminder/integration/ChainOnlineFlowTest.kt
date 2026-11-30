@@ -538,9 +538,10 @@ class ChainOnlineFlowTest {
                 check(!realClock || second.toLocalDate() == scheduled.toLocalDate()) {
                     "Real-time acceptance must not cross midnight; rerun after 00:10 Asia/Shanghai"
                 }
-                val times = if (realClock)
-                    listOf(scheduled.toLocalTime().toString(), second.toLocalTime().toString())
-                else listOf(scheduled.toLocalTime().toString())
+                // Both clock modes must create the same two same-day occurrences; the
+                // synthetic-clock path previously created only the first one, so the
+                // Snooze/Help phase waited for an occurrence the plan never contained.
+                val times = listOf(scheduled.toLocalTime().toString(), second.toLocalTime().toString())
                 val elderId = b.getString("elderId")
                 val command = success(s.commands.begin(OnlineCommandKind.CONFIRM_PLAN, elderId))
                 val request = ConfirmReminderPlanRequest(b.getString("photoId"), MedicationText("Live reminder fixture", "One demo unit"),
