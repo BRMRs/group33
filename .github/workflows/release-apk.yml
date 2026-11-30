@@ -78,10 +78,10 @@ jobs:
           done
           test "$found" = 1
           mkdir -p release-assets
-          cp "$apk" "release-assets/group33-medication-reminder-${GITHUB_REF_NAME}.apk"
-          shasum -a 256 "release-assets/group33-medication-reminder-${GITHUB_REF_NAME}.apk" \
-            > "release-assets/group33-medication-reminder-${GITHUB_REF_NAME}.apk.sha256"
-          cat "release-assets/group33-medication-reminder-${GITHUB_REF_NAME}.apk.sha256"
+          cp "$apk" "release-assets/MedKin-${GITHUB_REF_NAME}.apk"
+          shasum -a 256 "release-assets/MedKin-${GITHUB_REF_NAME}.apk" \
+            > "release-assets/MedKin-${GITHUB_REF_NAME}.apk.sha256"
+          cat "release-assets/MedKin-${GITHUB_REF_NAME}.apk.sha256"
 
       - name: Publish GitHub Release
         env:
@@ -89,7 +89,7 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s\n' \
-            'Course demonstration release of the Group33 medication reminder.' \
+            'Course demonstration release of MedKin.' \
             '' \
             "- Application version: ${GITHUB_REF_NAME#v}" \
             '- P0 acceptance: 22/22 phases passed on API27 and API35, en-US and zh-CN' \
@@ -104,8 +104,8 @@ jobs:
             'still recommended.' \
             > release-notes.md
           gh release create "$GITHUB_REF_NAME" \
-            "release-assets/group33-medication-reminder-${GITHUB_REF_NAME}.apk" \
-            "release-assets/group33-medication-reminder-${GITHUB_REF_NAME}.apk.sha256" \
-            --title "Group33 Medication Reminder ${GITHUB_REF_NAME}" \
+            "release-assets/MedKin-${GITHUB_REF_NAME}.apk" \
+            "release-assets/MedKin-${GITHUB_REF_NAME}.apk.sha256" \
+            --title "MedKin ${GITHUB_REF_NAME}" \
             --notes-file release-notes.md \
             --verify-tag
