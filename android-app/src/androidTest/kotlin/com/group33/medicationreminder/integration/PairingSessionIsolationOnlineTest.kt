@@ -27,7 +27,7 @@ import com.group33.shared.model.ApiError
 class PairingSessionIsolationOnlineTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext.applicationContext
-    private val base = com.group33.medicationreminder.BuildConfig.DEBUG_SERVER_URL
+    private val base = com.group33.medicationreminder.BuildConfig.SERVER_URL
     private val protocol = ContractProtocol.json
     private val stores = mutableListOf<ViewModelStore>()
     private fun operation() = UUID.randomUUID().toString()
@@ -81,12 +81,12 @@ class PairingSessionIsolationOnlineTest {
             return reply
         }
     }
-    private class Fixture(val repository: DebugChainRepository, val transport: ChainHttp,
+    private class Fixture(val repository: ChainRepository, val transport: ChainHttp,
                           val model: PairingWorkflowViewModel, val elderId: String, val elderToken: String)
 
     private suspend fun fixture(): Fixture {
         val transport = ControlledHttp()
-        val repository = DebugChainRepository(context, base, "c1-isolation-${operation()}", transport)
+        val repository = ChainRepository(context, base, "c1-isolation-${operation()}", transport)
         assertTrue(repository.login(UserRole.CAREGIVER, "C1 isolation Caregiver") is Outcome.Success)
         waitFor("trusted fixture") { repository.services.trusted.value != null }
         val raw = ChainHttp(base)

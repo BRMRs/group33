@@ -76,8 +76,8 @@ class DebugChainRelationshipRefreshTest {
         }
     }
 
-    private suspend fun repository(transport: FixtureTransport): DebugChainRepository {
-        val repository = DebugChainRepository(
+    private suspend fun repository(transport: FixtureTransport): ChainRepository {
+        val repository = ChainRepository(
             context,
             "https://relationship-refresh.invalid",
             namespace = "relationship-refresh-${UUID.randomUUID()}",
@@ -87,12 +87,12 @@ class DebugChainRelationshipRefreshTest {
         return repository
     }
 
-    private suspend fun authorizeTarget(repository: DebugChainRepository) {
+    private suspend fun authorizeTarget(repository: ChainRepository) {
         assertSuccess(repository.refresh(elder.id))
         assertTargetAccess(repository, AccessState.AUTHORIZED)
     }
 
-    private suspend fun assertTargetAccess(repository: DebugChainRepository, expected: AccessState) {
+    private suspend fun assertTargetAccess(repository: ChainRepository, expected: AccessState) {
         assertEquals(expected, repository.observePhotos(elder.id).first().access)
         assertEquals(expected, repository.observePlans(elder.id).first().access)
         assertEquals(expected, repository.observeMedications(elder.id).first().access)

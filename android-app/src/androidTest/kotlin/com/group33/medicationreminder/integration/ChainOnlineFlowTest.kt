@@ -38,7 +38,7 @@ import org.junit.Test
 /** Opt-in two-installation causal sequence against the local real service; never a public service. */
 class ChainOnlineFlowTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val app get() = instrumentation.targetContext.applicationContext as DebugChainApplication
+    private val app get() = instrumentation.targetContext.applicationContext as ChainApplication
     private val repository get() = app.repository
     private val s get() = repository.services
     private val bridge get() = File(app.noBackupFilesDir, "chain-bridge.json")
@@ -123,7 +123,7 @@ class ChainOnlineFlowTest {
                 click(entry, R.string.chain_login_elder)
                 val session = ready()
                 var original: PairingCodeView? = null
-                val transport = object : ChainHttp(BuildConfig.DEBUG_SERVER_URL) {
+                val transport = object : ChainHttp(BuildConfig.SERVER_URL) {
                     override suspend fun call(method: String, path: String, token: String?, operationId: String?,
                         json: String?, photo: File?, photoType: String?): Reply {
                         val actual = super.call(method, path, token, operationId, json, photo, photoType)
@@ -134,7 +134,7 @@ class ChainOnlineFlowTest {
                         return actual
                     }
                 }
-                val fault = DebugChainRepository(app, BuildConfig.DEBUG_SERVER_URL, http = transport)
+                val fault = ChainRepository(app, BuildConfig.SERVER_URL, http = transport)
                 try {
                     withTimeout(10_000) { fault.observeSession().first { it.readiness == AuthReadiness.READY } }
                     val command = success(fault.begin(OnlineCommandKind.ISSUE_PAIRING_CODE, null))
@@ -413,7 +413,7 @@ class ChainOnlineFlowTest {
             }
             "caregiver-lost-reply" -> {
                 val b = read()
-                val transport = object : ChainHttp(BuildConfig.DEBUG_SERVER_URL) {
+                val transport = object : ChainHttp(BuildConfig.SERVER_URL) {
                     override suspend fun call(method: String, path: String, token: String?, operationId: String?,
                         json: String?, photo: File?, photoType: String?): Reply {
                         val actual = super.call(method, path, token, operationId, json, photo, photoType)
@@ -423,7 +423,7 @@ class ChainOnlineFlowTest {
                         return actual
                     }
                 }
-                val fault = DebugChainRepository(app, BuildConfig.DEBUG_SERVER_URL, http = transport)
+                val fault = ChainRepository(app, BuildConfig.SERVER_URL, http = transport)
                 try {
                     withTimeout(10_000) { fault.observeSession().first { it.readiness == AuthReadiness.READY } }
                     success(fault.refresh()); success(fault.refresh(b.getString("elderId")))
@@ -460,7 +460,7 @@ class ChainOnlineFlowTest {
             "caregiver-stale-401" -> {
                 val held = CompletableDeferred<Unit>(); val release = CompletableDeferred<Unit>()
                 val once = AtomicBoolean()
-                val transport = object : ChainHttp(BuildConfig.DEBUG_SERVER_URL) {
+                val transport = object : ChainHttp(BuildConfig.SERVER_URL) {
                     override suspend fun call(method: String, path: String, token: String?, operationId: String?,
                         json: String?, photo: File?, photoType: String?): Reply {
                         val actual = super.call(method, path, token, operationId, json, photo, photoType)
@@ -474,7 +474,7 @@ class ChainOnlineFlowTest {
                         return actual
                     }
                 }
-                val fault = DebugChainRepository(app, BuildConfig.DEBUG_SERVER_URL, http = transport)
+                val fault = ChainRepository(app, BuildConfig.SERVER_URL, http = transport)
                 try {
                     withTimeout(10_000) { fault.observeSession().first { it.readiness == AuthReadiness.READY } }
                     val old = fault.services.trusted.value
@@ -491,7 +491,7 @@ class ChainOnlineFlowTest {
             }
             "caregiver-read-failure" -> {
                 val b = read(); val fail = AtomicBoolean()
-                val transport = object : ChainHttp(BuildConfig.DEBUG_SERVER_URL) {
+                val transport = object : ChainHttp(BuildConfig.SERVER_URL) {
                     override suspend fun call(method: String, path: String, token: String?, operationId: String?,
                         json: String?, photo: File?, photoType: String?): Reply {
                         val actual = super.call(method, path, token, operationId, json, photo, photoType)
@@ -504,7 +504,7 @@ class ChainOnlineFlowTest {
                         return actual
                     }
                 }
-                val fault = DebugChainRepository(app, BuildConfig.DEBUG_SERVER_URL, http = transport)
+                val fault = ChainRepository(app, BuildConfig.SERVER_URL, http = transport)
                 try {
                     withTimeout(10_000) { fault.observeSession().first { it.readiness == AuthReadiness.READY } }
                     success(fault.refresh()); success(fault.refresh(b.getString("elderId")))

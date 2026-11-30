@@ -19,7 +19,7 @@ SharedLoginActivity from #59 (two independent installations)
 
 The single shared launcher uses these real adapters in Debug. Caregiver Plans contains actual images/plans/editor; Settings contains pairing, authorized Elder selection, revocation, sign-out and the original language switch. The #92 header and destinations use the same Activity-owned business ViewModel and trusted current-Elder context. Records remains an explicit unfinished destination. UI calls ViewModels; ViewModels consume Repository interfaces. HTTP responses update private, account/environment/installation-scoped Room rows; they are not a separate UI data source. Multiple active relationships require selection from the server-authorized list. Pending requests grant no current-Elder context.
 
-Entry routing, business ViewModel/content and interface-only service composition are shared in `src/main`. The HTTP/cache implementations and anonymous-login controls stay in `src/debug`; Release supplies no anonymous controls or authenticated provider and registers no Debug Application, Internet permission or cleartext opt-in. Both variants launch the original #59 SharedLoginActivity. Release phone forms remain unfinished; this does not claim production login is connected.
+Entry routing, business ViewModel/content and interface-only service composition are shared in `src/main`. The HTTP/cache implementations, reminder runtime and installation sign-in now also live in `src/main`, so Debug and the `releaseAcceptance` variant use the same code path. The production `release` build has no cleartext opt-in and requires an HTTPS `SERVER_URL`. `releaseAcceptance` is debuggable and signed with the debug key solely for device/instrumentation acceptance; it is not the production signing identity. Installation-bound auth is the frozen P0 compromise, not verified phone identity; ADR-0010 remains the future phone path.
 
 The temporary DebugChainActivity, legacy MainActivity role chooser and duplicate entry buttons are removed. The original #82 photo Activity and #86 editor are mounted in the real role flow. The #92 explicit Debug preview and editor fixture remain test-only entry points using those same components, with no normal navigation link and no second business screen.
 
@@ -139,3 +139,20 @@ The plan and medication GETs use the same captured client session and are publis
 ## Validation record
 
 Current merge gates and named review scopes are in [the merge-readiness checklist](PR110_MERGE_READINESS.md). Final execution details, screenshots and phase results are recorded in [the integration evidence](evidence/DEBUG_ONLINE_CHAIN.md). Local build commands are `gate1Check test :android-app:assembleRelease :android-app:assembleDebugAndroidTest`; ordinary tests, device phases, caches and deferred physical/Server-persistence evidence are reported separately.
+
+## Release acceptance variant (P0 hardening)
+
+The `releaseAcceptance` build type runs the same `ChainApplication`, `ChainRepository`, Room cache, reminder runtime and installation sign-in as the validated P0 chain. It is `debuggable` only so instrumentation can use the controlled clock and `run-as` bridge; its resources and business code are the release path, and it is signed with the debug key for a handoff device check. It is **not** the production signing identity.
+
+```sh
+./gradlew :android-app:assembleReleaseAcceptance \
+  :android-app:assembleReleaseAcceptanceAndroidTest \
+  -PtestBuildType=releaseAcceptance \
+  -PserverUrl=https://<deployed-server>
+```
+
+Production `release` uses the same Java/Kotlin sources and requires an HTTPS `SERVER_URL`; it does not allow cleartext and does not expose the acceptance clock. The chain harness accepts `--variant releaseAcceptance`, so the same 22 phases can target a deployed Server.
+
+Installation-bound authentication is intentionally recorded as the P0 compromise: a persisted `anonymous_identity` account plus installation-scoped session, not verified phone identity. ADR-0010's phone binding remains the future production path and its independent security review is still required.
+
+The Render + Supabase deployment candidate (#148/#149) and current V1–V11 schema initialization still require lead-owned accounts, private credentials and a forward schema gate; a successful Release acceptance requires those to be deployed before the chain can run against the public HTTPS origin.

@@ -26,9 +26,9 @@ internal class LocalDoseUpdate(
 
 /** Debug host adapter: real cached plans feed the durable S1 runtime; there is no second alarm path. */
 @OptIn(ExperimentalCoroutinesApi::class)
-internal class DebugDoseReminders(
+internal class ChainDoseReminders(
     private val app: Context,
-    private val repo: DebugChainRepository,
+    private val repo: ChainRepository,
     private var clock: Clock = Clock.systemUTC(),
 ) : LiveElderDoses {
     private val mutableState = MutableStateFlow(ElderDoseScreen())
@@ -41,7 +41,7 @@ internal class DebugDoseReminders(
     internal fun setClockForTest(value: Clock) {
         check(app.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0)
         clock = value
-        (app.applicationContext as? DebugChainApplication)?.setReminderTimeForTest(value.millis())
+        (app.applicationContext as? ChainApplication)?.setReminderTimeForTest(value.millis())
     }
 
     fun start(scope: CoroutineScope) {

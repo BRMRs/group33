@@ -58,8 +58,8 @@ class RuntimeActionBoundaryTest {
     }
 
     private data class Fixture(
-        val repo: DebugChainRepository,
-        val adapter: DebugDoseReminders,
+        val repo: ChainRepository,
+        val adapter: ChainDoseReminders,
         val trusted: TrustedSessionContext,
         val registration: ReminderGroupWithOccurrences,
         val action: ReminderActionRow,
@@ -68,7 +68,7 @@ class RuntimeActionBoundaryTest {
 
     private suspend fun fixture(scopeOverride: (RepositoryScope) -> RepositoryScope = { it }): Fixture {
         val transport = Transport()
-        val repo = DebugChainRepository(context, transport.baseUrl, "boundary-${UUID.randomUUID()}", transport)
+        val repo = ChainRepository(context, transport.baseUrl, "boundary-${UUID.randomUUID()}", transport)
         assertTrue(repo.login(UserRole.ELDER, "Fixture") is Outcome.Success)
         val trusted = withTimeout(5_000) { repo.services.trusted.first { it != null }!! }
         val now = System.currentTimeMillis()
@@ -87,7 +87,7 @@ class RuntimeActionBoundaryTest {
         } finally { cache.close() }
         val action = ReminderActionRow(UUID.randomUUID().toString(), registration.group.groupId,
             ReminderActionKind.TAKEN.name, now)
-        return Fixture(repo, DebugDoseReminders(context, repo), trusted,
+        return Fixture(repo, ChainDoseReminders(context, repo), trusted,
             ReminderGroupWithOccurrences(registration.group, registration.occurrences), action, transport)
     }
 

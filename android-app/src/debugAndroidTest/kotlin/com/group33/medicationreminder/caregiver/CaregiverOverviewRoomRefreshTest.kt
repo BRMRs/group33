@@ -14,7 +14,7 @@ import com.group33.medicationreminder.core.data.contract.CaregiverContextState
 import com.group33.medicationreminder.core.data.contract.LocalDateRange
 import com.group33.medicationreminder.core.data.contract.Outcome
 import com.group33.medicationreminder.integration.ChainHttp
-import com.group33.medicationreminder.integration.DebugChainRepository
+import com.group33.medicationreminder.integration.ChainRepository
 import com.group33.shared.contract.CareRelationshipStatus
 import com.group33.shared.contract.CareRelationshipView
 import com.group33.shared.contract.ContractProtocol
@@ -64,7 +64,7 @@ class CaregiverOverviewRoomRefreshTest {
             createdAtEpochMillis = 1_797_000_000_000L,
         )
         val transport = OverviewScriptedHttp(caregiver, elder, relationship, range)
-        val repository = DebugChainRepository(
+        val repository = ChainRepository(
             context = instrumentation.targetContext.applicationContext,
             baseUrl = "http://c3-overview-test.invalid",
             namespace = "c3-overview-$suffix",
