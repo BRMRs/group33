@@ -20,7 +20,8 @@ class RenderBootstrapTest(unittest.TestCase):
             'app.persistence.schema':'group33_fixture','app.persistence.username':'group33_fixture',
             'app.persistence.password':'FICTIONAL_PRIVATE_RENDER_PASSWORD_DO_NOT_LOG','app.jwt.secret':'FICTIONAL_PRIVATE_RENDER_JWT_COMPONENT_2026',
             'app.supabase.project-ref':'abcdefghijklmnopqrst','app.photo.supabase.origin':'https://abcdefghijklmnopqrst.supabase.co',
-            'app.photo.supabase.bucket':'fictional-private'}
+            'app.photo.supabase.bucket':'fictional-private','app.occurrence.enabled':'true',
+            'app.dose-group.enabled':'true','app.help.enabled':'true'}
     def text(self):return ''.join(k+'='+v+'\n' for k,v in self.settings().items())
     def encode(self,value):return base64.b64encode(value).decode()
     def env(self):

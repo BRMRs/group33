@@ -14,8 +14,8 @@ android {
         applicationId = "com.group33.medicationreminder"
         minSdk = 23
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "1.0.0"
 
         testInstrumentationRunner = if (providers.gradleProperty("automaticRecoveryRunner").orNull == "true")
             "com.group33.medicationreminder.core.reminder.AutomaticRecoveryRunner"
@@ -30,12 +30,29 @@ android {
         buildConfigField("String", "SERVER_URL", "\"$serverUrl\"")
     }
 
+    signingConfigs {
+        // Formal release signing is opt-in from the CI environment. Local builds without
+        // these variables stay unsigned; the release workflow verifies the APK signature.
+        val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+        if (!keystorePath.isNullOrBlank()) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             buildConfigField("boolean", "RETRY_TRANSIENT", "false")
         }
         release {
-            buildConfigField("boolean", "RETRY_TRANSIENT", "false")
+            signingConfigs.findByName("release")?.let { signingConfig = it }
+            // A free Render instance can cold-start for up to 90 seconds. Release builds
+            // retry transient I/O/503/429 failures; acceptance builds keep the fast path.
+            buildConfigField("boolean", "RETRY_TRANSIENT", "true")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

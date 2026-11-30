@@ -52,8 +52,10 @@ internal open class ChainHttp(base: String, private val retryTransient: Boolean 
         val connection = URL(baseUrl + path).openConnection() as HttpURLConnection
         try {
             connection.instanceFollowRedirects = false
-            connection.connectTimeout = 5_000
-            connection.readTimeout = 10_000
+            // Debug/acceptance keeps fast feedback; a formal release tolerates the
+            // 50-90 second cold start of the free Render service.
+            connection.connectTimeout = if (BuildConfig.DEBUG) 5_000 else 30_000
+            connection.readTimeout = if (BuildConfig.DEBUG) 10_000 else 30_000
             connection.useCaches = false
             connection.requestMethod = method
             token?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
