@@ -742,9 +742,14 @@ class ChainOnlineFlowTest {
                     com.group33.medicationreminder.core.reminder.ReminderCoordinator(app)
                         .triggerDue(snoozeGroup.groupId, nextAt + 1)
                 }
-                waitUntil {
-                    runtime.find(snoozeGroup.groupId)?.state ==
-                        com.group33.medicationreminder.core.reminder.ReminderState.RINGING.name
+                val ringDeadline = android.os.SystemClock.elapsedRealtime() + 20_000
+                while (runtime.find(snoozeGroup.groupId)?.state !=
+                    com.group33.medicationreminder.core.reminder.ReminderState.RINGING.name) {
+                    if (android.os.SystemClock.elapsedRealtime() >= ringDeadline) {
+                        fail("Group did not ring: row=${runtime.find(snoozeGroup.groupId)} " +
+                            "due=${app.elderDoses.state.value.due}")
+                    }
+                    delay(100)
                 }
                 val buttonDeadline = android.os.SystemClock.elapsedRealtime() + 20_000
                 while (true) {
@@ -766,16 +771,26 @@ class ChainOnlineFlowTest {
                     activity.findViewById<Button>(R.id.due_remind_later_button).performClick()
                 }
                 var snoozeAction: com.group33.medicationreminder.core.reminder.ReminderActionRow? = null
-                waitUntil {
-                    snoozeAction = runtime.actionsForGroup(snoozeGroup.groupId).firstOrNull {
+                val actionDeadline = android.os.SystemClock.elapsedRealtime() + 20_000
+                while (snoozeAction == null) {
+                    val actions = runtime.actionsForGroup(snoozeGroup.groupId)
+                    snoozeAction = actions.firstOrNull {
                         it.kind == com.group33.medicationreminder.core.reminder.ReminderActionKind.SNOOZE.name
                     }
-                    snoozeAction != null
+                    if (snoozeAction == null && android.os.SystemClock.elapsedRealtime() >= actionDeadline) {
+                        fail("Snooze was not recorded: actions=${actions.map { it.kind to it.dispatchState }} " +
+                            "due=${app.elderDoses.state.value.due} session=${app.elderDoses.state.value.session}")
+                    }
+                    delay(100)
                 }
                 val snoozeRecord = checkNotNull(snoozeAction)
-                waitUntil {
-                    runtime.action(snoozeRecord.actionId)?.dispatchState ==
-                        com.group33.medicationreminder.core.reminder.ReminderDispatchState.ACKNOWLEDGED.name
+                val ackDeadline = android.os.SystemClock.elapsedRealtime() + 20_000
+                while (runtime.action(snoozeRecord.actionId)?.dispatchState !=
+                    com.group33.medicationreminder.core.reminder.ReminderDispatchState.ACKNOWLEDGED.name) {
+                    if (android.os.SystemClock.elapsedRealtime() >= ackDeadline) {
+                        fail("Snooze was not acknowledged: ${runtime.action(snoozeRecord.actionId)}")
+                    }
+                    delay(100)
                 }
                 val snoozedUntil = snoozeRecord.recordedAtEpochMillis + 600_000L
                 val helpAt = snoozedUntil + 1
