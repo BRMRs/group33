@@ -180,7 +180,7 @@ class EventReadDenialRoomTest {
         val relationship = CareRelationshipView("denial-relation-$suffix", elder.id, caregiver.id, elder, caregiver,
             CareRelationshipStatus.ACTIVE, 1_797_000_000_000L)
         val http = Script(caregiver, elder, relationship)
-        val repository = DebugChainRepository(instrumentation.targetContext.applicationContext,
+        val repository = ChainRepository(instrumentation.targetContext.applicationContext,
             "http://event-denial.invalid", "denial-$suffix", http)
         val database = ChainCache.open(instrumentation.targetContext.applicationContext)
         val store = ViewModelStore()

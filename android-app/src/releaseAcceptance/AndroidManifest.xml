@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Local two-emulator acceptance uses the host loopback over cleartext. The production
+         release build does not merge this manifest and remains HTTPS-only. -->
+    <application android:usesCleartextTraffic="true" />
+</manifest>

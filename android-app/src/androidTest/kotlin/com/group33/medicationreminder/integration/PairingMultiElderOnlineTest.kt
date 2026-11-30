@@ -37,9 +37,9 @@ import org.junit.Test
 /** Opt-in fictional-data local service; Elder consent is HTTP, Caregiver choice is real UI. */
 class PairingMultiElderOnlineTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val app get() = instrumentation.targetContext.applicationContext as DebugChainApplication
+    private val app get() = instrumentation.targetContext.applicationContext as ChainApplication
     private val repository get() = app.repository
-    private val http = ChainHttp(com.group33.medicationreminder.BuildConfig.DEBUG_SERVER_URL)
+    private val http = ChainHttp(com.group33.medicationreminder.BuildConfig.SERVER_URL)
     private val json = ContractProtocol.json
     private fun operation() = UUID.randomUUID().toString()
     private fun descendants(view: View): List<View> = listOf(view) + if (view is ViewGroup)

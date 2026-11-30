@@ -24,9 +24,9 @@ import org.junit.Test
 /** Explicit local-service opt-in. Exercises the real Settings route, Room and HTTP adapters. */
 class PairingFormOnlineTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val app get() = instrumentation.targetContext.applicationContext as DebugChainApplication
+    private val app get() = instrumentation.targetContext.applicationContext as ChainApplication
     private val services get() = app.repository.services
-    private val http = ChainHttp(com.group33.medicationreminder.BuildConfig.DEBUG_SERVER_URL)
+    private val http = ChainHttp(com.group33.medicationreminder.BuildConfig.SERVER_URL)
     private fun operation() = UUID.randomUUID().toString()
     private suspend fun waitFor(label: String, check: suspend () -> Boolean) {
         try { withTimeout(20_000) { while (!check()) delay(50) } }

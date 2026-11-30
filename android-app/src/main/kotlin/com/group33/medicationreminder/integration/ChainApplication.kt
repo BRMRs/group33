@@ -10,13 +10,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
-class DebugChainApplication : Group33Application(), ElderPhotoDependenciesOwner {
+class ChainApplication : Group33Application(), ElderPhotoDependenciesOwner {
     @Volatile private var testReminderNow: Long? = null
     internal override val reminderClock = ReminderClock {
         testReminderNow ?: System.currentTimeMillis()
     }
-    internal val repository by lazy { DebugChainRepository(this, BuildConfig.DEBUG_SERVER_URL) }
-    internal override val elderDoses by lazy { DebugDoseReminders(this, repository) }
+    internal val repository by lazy { ChainRepository(this, BuildConfig.SERVER_URL) }
+    internal override val elderDoses by lazy { ChainDoseReminders(this, repository) }
     internal override val reminderActionDispatcher by lazy {
         ReminderActionDispatcher(elderDoses::dispatchRuntimeAction)
     }

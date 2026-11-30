@@ -38,7 +38,7 @@ class PairingRateLimitOnlineTest {
         assumeTrue("Dedicated fictional-data service required",
             InstrumentationRegistry.getArguments().getString("pairingRateLimit") == "true")
         val context = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
-        val base = com.group33.medicationreminder.BuildConfig.DEBUG_SERVER_URL
+        val base = com.group33.medicationreminder.BuildConfig.SERVER_URL
         val raw = ChainHttp(base)
         val login = raw.call("POST", "/api/v1/auth/anonymous", json = json.encodeToString(
             AnonymousLoginRequest.serializer(), AnonymousLoginRequest(operation(), UserRole.ELDER, "C1 limit Elder")))
@@ -52,7 +52,7 @@ class PairingRateLimitOnlineTest {
         val enteredWait = CompletableDeferred<Long>()
         val releaseWait = CompletableDeferred<Unit>()
         val waits = mutableListOf<Long>()
-        val repository = DebugChainRepository(context, base, "c1-limit-${operation()}", transport) { millis ->
+        val repository = ChainRepository(context, base, "c1-limit-${operation()}", transport) { millis ->
             waits += millis
             if (waits.size == 1) { enteredWait.complete(millis); releaseWait.await() }
         }

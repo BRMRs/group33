@@ -79,6 +79,7 @@ def main():
     parser.add_argument('--offline-action-recovery', action='store_true',
                         help='Record Taken with Elder connectivity disabled, then prove process/network recovery uploads the same action')
     parser.add_argument('--reset-test-apps', action='store_true', help='Clear only these two fictional emulator app installations')
+    parser.add_argument('--variant', default='debug', help='Android build variant, e.g. debug or releaseAcceptance')
     args = parser.parse_args()
     args.dose_upload = args.dose_upload or args.offline_action_recovery
     args.live_dose = args.live_dose or args.dose_upload
@@ -117,8 +118,13 @@ def main():
     for serial in devices.values():
         if args.offline_action_recovery:
             set_network_offline(serial, False)
-        run(serial, 'install', '-r', str(ROOT / 'android-app/build/outputs/apk/debug/android-app-debug.apk'))
-        run(serial, 'install', '-r', str(ROOT / 'android-app/build/outputs/apk/androidTest/debug/android-app-debug-androidTest.apk'))
+        app_apk = ROOT / f'android-app/build/outputs/apk/{args.variant}/android-app-{args.variant}.apk'
+        test_apk = ROOT / (
+            f'android-app/build/outputs/apk/androidTest/{args.variant}/'
+            f'android-app-{args.variant}-androidTest.apk'
+        )
+        run(serial, 'install', '-r', str(app_apk))
+        run(serial, 'install', '-r', str(test_apk))
         if args.reset_test_apps:
             run(serial, 'shell', 'pm', 'clear', PKG)
         if args.live_dose and int(run(serial, 'shell', 'getprop', 'ro.build.version.sdk').strip()) >= 33:

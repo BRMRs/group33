@@ -8,6 +8,7 @@ plugins {
 android {
     namespace = "com.group33.medicationreminder"
     compileSdk = 35
+    testBuildType = providers.gradleProperty("testBuildType").getOrElse("debug")
 
     defaultConfig {
         applicationId = "com.group33.medicationreminder"
@@ -19,13 +20,18 @@ android {
         testInstrumentationRunner = if (providers.gradleProperty("automaticRecoveryRunner").orNull == "true")
             "com.group33.medicationreminder.core.reminder.AutomaticRecoveryRunner"
         else "androidx.test.runner.AndroidJUnitRunner"
+
+        val serverUrl = providers.gradleProperty("serverUrl")
+            .orElse(providers.gradleProperty("debugServerUrl"))
+            .getOrElse("http://10.0.2.2:18082")
+        require(serverUrl.matches(Regex("https?://[A-Za-z0-9.:-]+/?"))) {
+            "serverUrl must be an absolute HTTP(S) origin without a path"
+        }
+        buildConfigField("String", "SERVER_URL", "\"$serverUrl\"")
     }
 
     buildTypes {
         debug {
-            val serverUrl = providers.gradleProperty("debugServerUrl").getOrElse("http://10.0.2.2:18082")
-            require(serverUrl.matches(Regex("https?://[A-Za-z0-9.:-]+/?")))
-            buildConfigField("String", "DEBUG_SERVER_URL", "\"$serverUrl\"")
         }
         release {
             isMinifyEnabled = false
@@ -33,6 +39,14 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+        }
+        // Release code path with the debug signing key and debuggable instrumentation seams.
+        // This is the handoff APK for real-device acceptance, not the production signing identity.
+        create("releaseAcceptance") {
+            initWith(getByName("release"))
+            isDebuggable = true
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
         }
     }
 
@@ -48,6 +62,10 @@ android {
     }
 
     sourceSets.getByName("test").resources.srcDir(rootProject.file("docs"))
+    sourceSets.getByName("releaseAcceptance") {
+        kotlin.srcDir("src/release/kotlin")
+    }
+
 }
 
 kapt {

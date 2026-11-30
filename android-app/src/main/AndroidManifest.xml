@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -13,7 +14,7 @@
         android:allowBackup="true"
         android:fullBackupContent="@xml/elder_photo_backup"
         android:dataExtractionRules="@xml/elder_photo_extraction"
-        android:name=".Group33Application"
+        android:name=".integration.ChainApplication"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.Group33">
