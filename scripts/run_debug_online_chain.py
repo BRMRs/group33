@@ -92,7 +92,7 @@ def main():
     acceptance_clock = Path(acceptance_clock).resolve() if acceptance_clock else None
 
     def run(serial, *command, data=None, required=True):
-        p = subprocess.run([adb, '-s', serial, *command], input=data, capture_output=True, timeout=1200 if args.real_clock else (220 if args.live_dose else 120))
+        p = subprocess.run([adb, '-s', serial, *command], input=data, capture_output=True, timeout=2400 if args.real_clock else (220 if args.live_dose else 120))
         if p.returncode and required:
             raise RuntimeError('Emulator command failed (no private bridge values printed)')
         return p.stdout

@@ -136,6 +136,7 @@ class ChainOnlineFlowTest {
                     override suspend fun call(method: String, path: String, token: String?, operationId: String?,
                         json: String?, photo: File?, photoType: String?): Reply {
                         val actual = super.call(method, path, token, operationId, json, photo, photoType)
+                        if (path == "/api/v1/pairing-codes") println("PAIRING_CODE status=${actual.status}")
                         if (path == "/api/v1/pairing-codes" && actual.status == 201) {
                             original = ContractProtocol.json.decodeFromString(PairingCodeView.serializer(), actual.text())
                             throw IOException("Test pairing response delivery failure")
@@ -748,6 +749,7 @@ class ChainOnlineFlowTest {
                 val activity = launch()
                 val planId = b.getString("liveDosePlan")
                 val nextAt = b.optLong("helpDoseAt", b.getLong("localNextDoseAt"))
+                println("REAL_SNOOZE nextAt=$nextAt now=${System.currentTimeMillis()} realClock=$realClock")
                 val trusted = checkNotNull(s.trusted.value)
                 val runtime = com.group33.medicationreminder.core.reminder.ReminderDatabase.open(app).reminders()
                 val nextClock = java.time.Clock.fixed(
