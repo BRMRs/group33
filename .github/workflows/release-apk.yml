@@ -68,7 +68,8 @@ jobs:
           test -n "$apk"
           build_tools="${ANDROID_HOME}/build-tools/35.0.0"
           "$build_tools/apksigner" verify --print-certs "$apk"
-          "$build_tools/aapt" dump badging "$apk" | grep -q "versionName='1.0.0'"
+          expected_version="${GITHUB_REF_NAME#v}"
+          "$build_tools/aapt" dump badging "$apk" | grep -q "versionName='${expected_version}'"
           found=0
           for dex in $(unzip -Z1 "$apk" | grep -E '^classes.*[.]dex$'); do
             if unzip -p "$apk" "$dex" | strings | grep -q 'https://group33-p0-acceptance.onrender.com'; then
@@ -90,7 +91,7 @@ jobs:
           printf '%s\n' \
             'Course demonstration release of the Group33 medication reminder.' \
             '' \
-            '- Application version: 1.0.0' \
+            "- Application version: ${GITHUB_REF_NAME#v}" \
             '- P0 acceptance: 22/22 phases passed on API27 and API35, en-US and zh-CN' \
             '- Backend: https://group33-p0-acceptance.onrender.com' \
             '- Install: allow installation from the browser/file manager, then open the APK.' \
