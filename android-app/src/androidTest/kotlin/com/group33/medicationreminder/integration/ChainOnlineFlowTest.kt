@@ -813,6 +813,7 @@ class ChainOnlineFlowTest {
                 val helpAction = notification.actions.firstOrNull {
                     it.title.toString() == app.getString(R.string.reminder_action_help)
                 } ?: notification.actions.last()
+                assertEquals(app.getString(R.string.reminder_action_help), helpAction.title.toString())
                 setNetworkOffline(true)
                 val offlineDeadline = android.os.SystemClock.elapsedRealtime() + 60_000
                 while (app.getSystemService(android.net.ConnectivityManager::class.java).activeNetwork != null) {
@@ -823,11 +824,17 @@ class ChainOnlineFlowTest {
                 }
                 helpAction.actionIntent.send()
                 var help: com.group33.medicationreminder.core.reminder.ReminderActionRow? = null
-                waitUntil {
-                    help = runtime.pendingActions().firstOrNull {
+                val helpRecordDeadline = android.os.SystemClock.elapsedRealtime() + 20_000
+                while (help == null) {
+                    val actions = runtime.actionsForGroup(groupRow.groupId)
+                    help = actions.firstOrNull {
                         it.kind == com.group33.medicationreminder.core.reminder.ReminderActionKind.HELP.name
                     }
-                    help != null
+                    if (help == null && android.os.SystemClock.elapsedRealtime() >= helpRecordDeadline) {
+                        fail("Help was not recorded: actions=${actions.map { it.kind to it.dispatchState }} " +
+                            "row=${runtime.find(groupRow.groupId)} titles=${notification.actions.map { it.title }}")
+                    }
+                    delay(100)
                 }
                 val helpActionRow = checkNotNull(help)
                 assertEquals(com.group33.medicationreminder.core.reminder.ReminderDispatchState.PENDING.name,
