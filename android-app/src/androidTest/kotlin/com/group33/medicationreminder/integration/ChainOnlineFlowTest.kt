@@ -814,8 +814,12 @@ class ChainOnlineFlowTest {
                     it.title.toString() == app.getString(R.string.reminder_action_help)
                 } ?: notification.actions.last()
                 setNetworkOffline(true)
-                waitUntil {
-                    app.getSystemService(android.net.ConnectivityManager::class.java).activeNetwork == null
+                val offlineDeadline = android.os.SystemClock.elapsedRealtime() + 60_000
+                while (app.getSystemService(android.net.ConnectivityManager::class.java).activeNetwork != null) {
+                    if (android.os.SystemClock.elapsedRealtime() >= offlineDeadline) {
+                        fail("Elder network did not become offline")
+                    }
+                    delay(200)
                 }
                 helpAction.actionIntent.send()
                 var help: com.group33.medicationreminder.core.reminder.ReminderActionRow? = null
