@@ -737,8 +737,15 @@ class ChainOnlineFlowTest {
                     delay(100)
                 }
                 val snoozeGroup = runtime.active().single { it.plannedAtEpochMillis == nextAt }
-                assertTrue(com.group33.medicationreminder.core.reminder.ReminderCoordinator(app)
-                    .triggerDue(snoozeGroup.groupId, nextAt + 1))
+                if (checkNotNull(runtime.find(snoozeGroup.groupId)).state !=
+                    com.group33.medicationreminder.core.reminder.ReminderState.RINGING.name) {
+                    com.group33.medicationreminder.core.reminder.ReminderCoordinator(app)
+                        .triggerDue(snoozeGroup.groupId, nextAt + 1)
+                }
+                waitUntil {
+                    runtime.find(snoozeGroup.groupId)?.state ==
+                        com.group33.medicationreminder.core.reminder.ReminderState.RINGING.name
+                }
                 val buttonDeadline = android.os.SystemClock.elapsedRealtime() + 20_000
                 while (true) {
                     var ready = false
@@ -758,19 +765,24 @@ class ChainOnlineFlowTest {
                 instrumentation.runOnMainSync {
                     activity.findViewById<Button>(R.id.due_remind_later_button).performClick()
                 }
-                var snooze: com.group33.medicationreminder.core.reminder.ReminderActionRow? = null
-                waitUntil {
-                    snooze = runtime.pendingActions().firstOrNull {
-                        it.kind == com.group33.medicationreminder.core.reminder.ReminderActionKind.SNOOZE.name
+                val elderId = b.getString("elderId")
+                val nextDate = b.getString("localNextDoseLocalDate")
+                val nextTime = b.getString("localNextDoseLocalTime")
+                val snoozeRange = LocalDateRange(nextDate, nextDate)
+                val snoozeDeadline = android.os.SystemClock.elapsedRealtime() + 20_000
+                while (true) {
+                    success(repository.refresh(elderId, snoozeRange))
+                    val snoozed = repository.observeEvents(elderId, snoozeRange).first().value.singleOrNull {
+                        it.occurrence.localDate == nextDate && it.occurrence.localTime == nextTime
                     }
-                    snooze != null
+                    if (snoozed?.lastAcceptedStatus == com.group33.shared.model.DoseStatus.SNOOZED) break
+                    if (android.os.SystemClock.elapsedRealtime() >= snoozeDeadline) {
+                        fail("Server did not accept Snooze: event=${snoozed?.lastAcceptedStatus} " +
+                            "state=${app.elderDoses.state.value}")
+                    }
+                    delay(200)
                 }
-                val snoozeAction = checkNotNull(snooze)
-                waitUntil {
-                    runtime.action(snoozeAction.actionId)?.dispatchState ==
-                        com.group33.medicationreminder.core.reminder.ReminderDispatchState.ACKNOWLEDGED.name
-                }
-                val snoozedUntil = snoozeAction.recordedAtEpochMillis + 600_000L
+                val snoozedUntil = nextAt + 600_001L
                 val helpAt = snoozedUntil + 1
                 app.elderDoses.setClockForTest(java.time.Clock.fixed(
                     java.time.Instant.ofEpochMilli(helpAt), java.time.ZoneOffset.UTC))
@@ -814,7 +826,6 @@ class ChainOnlineFlowTest {
                     .put("helpLocalDate", b.getString("localNextDoseLocalDate"))
                     .put("helpLocalTime", b.getString("localNextDoseLocalTime"))
                     .put("helpPid", android.os.Process.myPid())
-                    .put("snoozeActionId", snoozeAction.actionId)
                     .put("snoozedUntil", snoozedUntil))
             }
             "elder-live-help-restart" -> {
