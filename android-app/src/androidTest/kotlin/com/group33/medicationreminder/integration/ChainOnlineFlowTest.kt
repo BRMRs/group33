@@ -736,6 +736,9 @@ class ChainOnlineFlowTest {
                     }
                     delay(100)
                 }
+                val snoozeGroup = runtime.active().single { it.plannedAtEpochMillis == nextAt }
+                assertTrue(com.group33.medicationreminder.core.reminder.ReminderCoordinator(app)
+                    .triggerDue(snoozeGroup.groupId, nextAt + 1))
                 val buttonDeadline = android.os.SystemClock.elapsedRealtime() + 20_000
                 while (true) {
                     var ready = false
