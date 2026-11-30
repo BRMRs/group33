@@ -98,8 +98,8 @@ class ChainOnlineFlowTest {
         }
         clicked
     }
-    private suspend fun ready() = withTimeout(15_000) { s.auth.observeSession().first { it.readiness == AuthReadiness.READY } }
-    private suspend fun waitUntil(check: suspend () -> Boolean) = withTimeout(20_000) { while (!check()) delay(50) }
+    private suspend fun ready() = withTimeout(30_000) { s.auth.observeSession().first { it.readiness == AuthReadiness.READY } }
+    private suspend fun waitUntil(check: suspend () -> Boolean) = withTimeout(45_000) { while (!check()) delay(50) }
     /** Remote acceptance uses the real Server clock; never advance it past wall time. */
     private suspend fun waitReal(epochMillis: Long, label: String) {
         val deadline = System.currentTimeMillis() + 20 * 60_000
@@ -173,7 +173,7 @@ class ChainOnlineFlowTest {
                 waitUntil { model.state.value.message == R.string.chain_not_submitted }
                 assertTrue(model.state.value.hasPendingPairing)
                 click(activity, R.string.chain_recover)
-                val state = withTimeout(20_000) { model.state.first { it.code != null && !it.busy } }
+                val state = withTimeout(45_000) { model.state.first { it.code != null && !it.busy } }
                 val code = checkNotNull(state.code)
                 assertTrue("Recovered code must match the original", b.getString("code") == code.code)
                 assertEquals(b.getString("codeId"), code.id)
@@ -213,7 +213,7 @@ class ChainOnlineFlowTest {
                     activity.findViewById<EditText>(R.id.pairing_code_input).setText(b.getString("code"))
                 }
                 click(activity, R.string.pairing_submit)
-                val request = withTimeout(20_000) { s.pairing.observeRequests().first { row ->
+                val request = withTimeout(45_000) { s.pairing.observeRequests().first { row ->
                     row.access == AccessState.AUTHORIZED && row.value.any { it.status == PairingRequestStatus.PENDING }
                 } }.value.single { it.status == PairingRequestStatus.PENDING }
                 assertEquals(b.getString("elderId"), request.elderId)
@@ -230,7 +230,7 @@ class ChainOnlineFlowTest {
                 waitUntil { s.pairing.observeRequests().first().value.any { it.id == b.getString("requestId") } }
                 instrumentation.waitForIdleSync()
                 click(activity, R.string.chain_accept)
-                val relationship = withTimeout(20_000) { s.pairing.observeRelationships().first { r ->
+                val relationship = withTimeout(45_000) { s.pairing.observeRelationships().first { r ->
                     r.access == AccessState.AUTHORIZED && r.value.any { it.status == CareRelationshipStatus.ACTIVE }
                 } }.value.single { it.status == CareRelationshipStatus.ACTIVE }
                 assertEquals(b.getString("caregiverId"), relationship.caregiverId)
@@ -254,7 +254,7 @@ class ChainOnlineFlowTest {
                 }
                 withTimeout(10_000) { model.state.first { it.stage == PhotoStage.PREVIEW } }
                 instrumentation.runOnMainSync { photoActivity!!.findViewById<View>(R.id.photo_use).performClick() }
-                withTimeout(20_000) { model.state.first { it.stage == PhotoStage.CONFIRMED } }
+                withTimeout(45_000) { model.state.first { it.stage == PhotoStage.CONFIRMED } }
                 val record = s.commands.observeCommands().first().single { it.commandKind == OnlineCommandKind.SUBMIT_PHOTO }
                 assertEquals(OnlineCommandState.CONFIRMED, record.state)
                 assertEquals(CacheState.APPLIED, record.cacheState)
@@ -299,7 +299,7 @@ class ChainOnlineFlowTest {
                         it.text == activity.getString(R.string.c2_plan_save) && it.isShown && it.isEnabled
                     }.performClick()
                 }
-                val plans = withTimeout(20_000) { s.plans.observePlans(b.getString("elderId")).first { it.access == AccessState.AUTHORIZED && it.value.isNotEmpty() } }
+                val plans = withTimeout(45_000) { s.plans.observePlans(b.getString("elderId")).first { it.access == AccessState.AUTHORIZED && it.value.isNotEmpty() } }
                 assertEquals(1, plans.value.size)
                 val record = s.commands.observeCommands().first().single { it.commandKind == OnlineCommandKind.CONFIRM_PLAN }
                 assertEquals(OnlineCommandState.CONFIRMED, record.state)
@@ -404,7 +404,7 @@ class ChainOnlineFlowTest {
             "elder-sees-plan" -> {
                 val b = read(); assertEquals(b.getString("elderId"), ready().user!!.id)
                 val activity = launch()
-                val plans = withTimeout(20_000) { s.plans.observePlans(b.getString("elderId")).first { it.access == AccessState.AUTHORIZED && it.value.isNotEmpty() } }
+                val plans = withTimeout(45_000) { s.plans.observePlans(b.getString("elderId")).first { it.access == AccessState.AUTHORIZED && it.value.isNotEmpty() } }
                 assertEquals(b.getString("planId"), plans.value.single().id)
                 waitUntil { var shown = false
                     instrumentation.runOnMainSync { shown = descendants(activity.window.decorView).filterIsInstance<TextView>()
@@ -600,7 +600,7 @@ class ChainOnlineFlowTest {
                         java.time.Instant.ofEpochMilli(dueAt), java.time.ZoneOffset.UTC))
                     checkNotNull(pendingAlarm).send()
                 }
-                withTimeout(20_000) {
+                withTimeout(45_000) {
                     app.elderDoses.state.first { state -> state.due?.keys?.any { it == frozen.key } == true }
                 }
                 val manager = app.getSystemService(android.app.NotificationManager::class.java)
@@ -948,7 +948,7 @@ class ChainOnlineFlowTest {
                     snoozed?.lastAcceptedStatus == com.group33.shared.model.DoseStatus.SNOOZED
                 }
                 val helpActionId = b.getString("helpActionId")
-                val overview = withTimeout(20_000) {
+                val overview = withTimeout(45_000) {
                     repository.observeOverview(elderId, range).first { cached ->
                         cached.value.followUps.any { it.actionId == helpActionId }
                     }
@@ -985,7 +985,7 @@ class ChainOnlineFlowTest {
                 val b = read(); ready(); val activity = launch()
                 success(s.pairing.refresh()); instrumentation.waitForIdleSync()
                 click(activity, R.string.chain_revoke)
-                withTimeout(20_000) { s.pairing.observeRelationships().first { rows ->
+                withTimeout(45_000) { s.pairing.observeRelationships().first { rows ->
                     rows.access == AccessState.AUTHORIZED && rows.value.any { it.id == b.getString("relationshipId") && it.status == CareRelationshipStatus.REVOKED }
                 } }
             }

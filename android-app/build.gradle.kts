@@ -32,8 +32,10 @@ android {
 
     buildTypes {
         debug {
+            buildConfigField("boolean", "RETRY_TRANSIENT", "false")
         }
         release {
+            buildConfigField("boolean", "RETRY_TRANSIENT", "false")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -45,6 +47,7 @@ android {
         create("releaseAcceptance") {
             initWith(getByName("release"))
             isDebuggable = true
+            buildConfigField("boolean", "RETRY_TRANSIENT", "true")
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
         }

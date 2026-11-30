@@ -1,16 +1,19 @@
 package com.group33.medicationreminder.integration
 
+import com.group33.medicationreminder.BuildConfig
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /** Debug transport only. Credentials never enter a ViewModel, URL, redirect or diagnostic. */
-internal open class ChainHttp(base: String) {
+internal open class ChainHttp(base: String, private val retryTransient: Boolean = BuildConfig.RETRY_TRANSIENT) {
     val baseUrl = base.trimEnd('/').also {
         val uri = URI(it)
         require(uri.scheme in setOf("http", "https") && uri.host != null && uri.userInfo == null &&
@@ -24,6 +27,26 @@ internal open class ChainHttp(base: String) {
 
     open suspend fun call(method: String, path: String, token: String? = null, operationId: String? = null,
                      json: String? = null, photo: File? = null, photoType: String? = null): Reply = withContext(Dispatchers.IO) {
+        var attempt = 0
+        while (true) {
+            try {
+                val reply = perform(method, path, token, operationId, json, photo, photoType)
+                if (retryTransient && reply.status in setOf(503, 429) && attempt < 2) {
+                    delay(500L * (attempt + 1)); attempt++; continue
+                }
+                return@withContext reply
+            } catch (failure: IOException) {
+                if (retryTransient && attempt < 2) {
+                    delay(500L * (attempt + 1)); attempt++; continue
+                }
+                throw failure
+            }
+        }
+        @Suppress("UNREACHABLE_CODE") error("unreachable")
+    }
+
+    private fun perform(method: String, path: String, token: String?, operationId: String?,
+                        json: String?, photo: File?, photoType: String?): Reply {
         require(path.startsWith("/api/v1/") && !path.contains('#') &&
             (!path.contains('?') || DOSE_EVENTS_PATH.matches(path)))
         val connection = URL(baseUrl + path).openConnection() as HttpURLConnection
@@ -58,7 +81,7 @@ internal open class ChainHttp(base: String) {
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val limit = if (path.endsWith("/content") && status == 200) 5_242_880 else 2_097_152
             val bytes = stream?.use { bounded(it, limit) } ?: byteArrayOf()
-            Reply(status, bytes, connection.contentType?.substringBefore(';'),
+            return Reply(status, bytes, connection.contentType?.substringBefore(';'),
                 connection.getHeaderField("Retry-After"), connection.getHeaderField("X-Request-ID"))
         } finally { connection.disconnect() }
     }

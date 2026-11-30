@@ -42,6 +42,30 @@ jobs:
       - name: Verify acceptance result parser
         run: python3 scripts/test_run_p0_two_emulator_api35.py
 
+      - name: Verify deployed Server health
+        env:
+          SERVER_URL: ${{ inputs.server_url || 'https://group33-p0-acceptance.onrender.com' }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5 6; do
+            headers=$(mktemp)
+            body=$(mktemp)
+            code=$(curl -sS -o "$body" -D "$headers" -w '%{http_code}' \
+              --max-time 90 "$SERVER_URL/health" || true)
+            cat "$headers"
+            cat "$body"
+            if [ "$code" = "200" ]; then
+              exit 0
+            fi
+            if grep -qi '^x-render-routing: suspend-by-user' "$headers"; then
+              echo "::error::$SERVER_URL is suspended by its Render workspace owner (HTTP 503). Resume it in the Render dashboard; an APK rebuild cannot bypass the suspension."
+              exit 1
+            fi
+            sleep 10
+          done
+          echo "::error::$SERVER_URL/health did not return HTTP 200"
+          exit 1
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
