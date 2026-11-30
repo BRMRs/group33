@@ -28,9 +28,9 @@ import org.junit.Test
 /** Dedicated local-service opt-in; real Settings, command journal, Room and HTTP. */
 class PairingFormFailureOnlineTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val app get() = instrumentation.targetContext.applicationContext as DebugChainApplication
+    private val app get() = instrumentation.targetContext.applicationContext as ChainApplication
     private val services get() = app.repository.services
-    private val http = ChainHttp(com.group33.medicationreminder.BuildConfig.DEBUG_SERVER_URL)
+    private val http = ChainHttp(com.group33.medicationreminder.BuildConfig.SERVER_URL)
     private val protocol = ContractProtocol.json
     private fun operation() = UUID.randomUUID().toString()
 

@@ -46,4 +46,14 @@
     <string name="chain_pairing_declined">Pairing request declined.</string>
     <string name="chain_revoked">Access removed.</string>
     <string name="chain_code_expired">The recovered pairing code expired. Generate a new code.</string>
+    <string name="chain_anonymous_login">Installation sign-in</string>
+    <string name="chain_boundary">Installation-bound account for the P0 demo. Use fictional information only. This is not verified phone identity.</string>
+    <string name="chain_server">Service: %1$s</string>
+    <string name="chain_name">Display name</string>
+    <string name="chain_demo_elder">Elder</string>
+    <string name="chain_demo_caregiver">Caregiver</string>
+    <string name="chain_login_elder">Sign in as Elder</string>
+    <string name="chain_login_caregiver">Sign in as Caregiver</string>
+    <string name="chain_signed_in">Signed in. Loading authorized relationships.</string>
+    <string name="chain_fixed_role">This installation already has another role. Use a separate installation for the other role.</string>
 </resources>

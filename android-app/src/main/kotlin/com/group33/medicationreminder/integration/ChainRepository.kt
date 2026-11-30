@@ -30,7 +30,7 @@ private const val NO_SUCCESSFUL_EVENT_SYNC = Long.MIN_VALUE
 
 /** Debug-only composition of existing contracts, private session, journal and actual HTTP adapters. */
 @OptIn(ExperimentalCoroutinesApi::class)
-internal class DebugChainRepository(
+internal class ChainRepository(
     private val context: Context,
     baseUrl: String,
     namespace: String = "debug-online",
@@ -572,7 +572,7 @@ internal class DebugChainRepository(
 
     private inner class NetworkSession(val lease: SessionLease) : RecoverySession {
         override val scope = lease.scope
-        override suspend fun isCurrent() = this@DebugChainRepository.isCurrent(lease)
+        override suspend fun isCurrent() = this@ChainRepository.isCurrent(lease)
     }
 
     private fun coordinator(

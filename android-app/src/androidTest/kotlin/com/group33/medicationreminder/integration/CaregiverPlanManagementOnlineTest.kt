@@ -36,12 +36,12 @@ import org.junit.Test
 class CaregiverPlanManagementOnlineTest {
     @Test fun updatesAndDeletesTheSelectedPlanOnTheServer() = runBlocking<Unit> {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val url = BuildConfig.DEBUG_SERVER_URL
+        val url = BuildConfig.SERVER_URL
         assumeTrue("Use an isolated local test server", url.startsWith("http://127.0.0.1:") &&
             InstrumentationRegistry.getArguments().getString("c2PlanLifecycle") == "true")
         val context = instrumentation.targetContext
-        val elder = DebugChainRepository(context, url, namespace = "plan-test-elder-${UUID.randomUUID()}")
-        val caregiver = DebugChainRepository(context, url, namespace = "plan-test-caregiver-${UUID.randomUUID()}")
+        val elder = ChainRepository(context, url, namespace = "plan-test-elder-${UUID.randomUUID()}")
+        val caregiver = ChainRepository(context, url, namespace = "plan-test-caregiver-${UUID.randomUUID()}")
         try {
             val elderId = success(elder.login(UserRole.ELDER, "Plan fixture elder")).id
             success(caregiver.login(UserRole.CAREGIVER, "Plan fixture caregiver"))

@@ -70,7 +70,7 @@ def main():
     proof_paths = apk_paths + [
         'android-app/build.gradle.kts',
         'android-app/src/androidTest/kotlin/com/group33/medicationreminder/integration/EventReadDenialRoomTest.kt',
-        'android-app/src/debug/kotlin/com/group33/medicationreminder/integration/DebugChainRepository.kt',
+        'android-app/src/main/kotlin/com/group33/medicationreminder/integration/ChainRepository.kt',
         'android-app/src/main/kotlin/com/group33/medicationreminder/caregiver/CaregiverHistoryViewModel.kt']
     result['sha256'] = {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in proof_paths}
     avd_root = Path(tempfile.mkdtemp(prefix='group33-event-access-', dir=out.parent))

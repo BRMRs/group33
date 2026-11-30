@@ -79,11 +79,17 @@ internal class CaregiverDosePanel(
         val cache = state.overview
         val accepted = confirmedTakenRecords(historical.events)
         val authorized = state.access == AccessState.AUTHORIZED && cache?.access == AccessState.AUTHORIZED
+        val followUps = cache?.value?.followUps.orEmpty()
+        val hasLocalData = cache?.hasLocalData == true || followUps.isNotEmpty()
         result.text = when {
-            !authorized || cache?.hasLocalData != true -> activity.getString(
+            !authorized || !hasLocalData -> activity.getString(
                 if (state.isRefreshing || state.isLoading) R.string.dose_records_loading else R.string.dose_records_unavailable)
             accepted.isEmpty() -> activity.getString(R.string.dose_records_empty)
             else -> accepted.joinToString("\n\n", transform = ::formatTaken)
+        }
+        // Keep pending contact visible with the caregiver's records.
+        if (authorized && followUps.isNotEmpty()) {
+            result.append("\n" + activity.getString(R.string.c3_needs_contact))
         }
         if (authorized && state.isStale) {
             result.append("\n" + activity.getString(R.string.chain_stale))

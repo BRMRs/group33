@@ -45,7 +45,7 @@ internal fun installSharedAuthentication(activity: AppCompatActivity, host: View
     fun text(resource: Int) = TextView(activity).apply { setText(resource); textSize = 18f; column.addView(this) }
     text(R.string.chain_anonymous_login)
     text(R.string.chain_boundary)
-    text(R.string.chain_server).text = activity.getString(R.string.chain_server, BuildConfig.DEBUG_SERVER_URL)
+    text(R.string.chain_server).text = activity.getString(R.string.chain_server, BuildConfig.SERVER_URL)
     val name = EditText(activity).apply { setHint(R.string.chain_name); minHeight = 56.dp(activity); column.addView(this) }
     fun button(role: UserRole, label: Int, fallback: Int) = com.google.android.material.button.MaterialButton(activity).apply {
         setText(label); minHeight = 56.dp(activity); column.addView(this)

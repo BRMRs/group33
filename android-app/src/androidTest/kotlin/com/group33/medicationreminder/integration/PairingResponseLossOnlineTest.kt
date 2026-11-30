@@ -27,9 +27,9 @@ import org.junit.Test
 /** Explicit three-phase local fault-proxy test; the host force-stops between phases. */
 class PairingResponseLossOnlineTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val app get() = instrumentation.targetContext.applicationContext as DebugChainApplication
+    private val app get() = instrumentation.targetContext.applicationContext as ChainApplication
     private val services get() = app.repository.services
-    private val http = ChainHttp(com.group33.medicationreminder.BuildConfig.DEBUG_SERVER_URL)
+    private val http = ChainHttp(com.group33.medicationreminder.BuildConfig.SERVER_URL)
     private val protocol = ContractProtocol.json
     private val fixture get() = File(app.noBackupFilesDir, "pairing-loss-fixture.json")
     private fun optIn() = assumeTrue("Requires dedicated fault proxy and phase orchestration",

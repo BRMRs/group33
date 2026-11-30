@@ -46,4 +46,14 @@
     <string name="chain_pairing_declined">已拒绝配对申请。</string>
     <string name="chain_revoked">已撤销访问权限。</string>
     <string name="chain_code_expired">恢复的配对码已过期，请生成新的配对码。</string>
+    <string name="chain_anonymous_login">安装绑定登录</string>
+    <string name="chain_boundary">P0 演示使用的安装绑定账号。仅使用虚构信息。这不是已验证的手机号身份。</string>
+    <string name="chain_server">服务地址：%1$s</string>
+    <string name="chain_name">显示名称</string>
+    <string name="chain_demo_elder">长者</string>
+    <string name="chain_demo_caregiver">照护者</string>
+    <string name="chain_login_elder">以长者身份登录</string>
+    <string name="chain_login_caregiver">以照护者身份登录</string>
+    <string name="chain_signed_in">已登录，正在加载授权关系。</string>
+    <string name="chain_fixed_role">此安装已绑定其他角色。请使用另一个安装登录另一角色。</string>
 </resources>

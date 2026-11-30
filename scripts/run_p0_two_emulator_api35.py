@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Run the existing offline P0 Debug chain on two job-owned API27 or API35 AVDs.
 
-This is acceptance infrastructure for the Debug anonymous/memory-service path. It does not
-claim Release authentication, Help delivery, cloud deployment or physical-device acceptance.
+This is acceptance infrastructure for the Debug anonymous/memory-service path. It covers Taken,
+Snooze and Help persistence plus the caregiver refresh. It does not claim Release authentication,
+cloud deployment or physical-device acceptance.
 """
 
 import argparse
@@ -107,6 +108,7 @@ def main():
     parser.add_argument("--server-jar", type=Path, required=True)
     parser.add_argument("--locale", choices=("en-US", "zh-CN"), required=True)
     parser.add_argument("--api", choices=("27", "35"), required=True)
+    parser.add_argument("--variant", default="debug", help="Android build variant, e.g. debug or releaseAcceptance")
     args = parser.parse_args()
     owned_avd_names = avd_names(args.api)
 
@@ -133,9 +135,10 @@ def main():
     avdmanager = shutil.which("avdmanager") or str(
         sdk / "cmdline-tools/latest/bin/avdmanager"
     )
-    app_apk = ROOT / "android-app/build/outputs/apk/debug/android-app-debug.apk"
+    app_apk = ROOT / f"android-app/build/outputs/apk/{args.variant}/android-app-{args.variant}.apk"
     test_apk = ROOT / (
-        "android-app/build/outputs/apk/androidTest/debug/android-app-debug-androidTest.apk"
+        f"android-app/build/outputs/apk/androidTest/{args.variant}/"
+        f"android-app-{args.variant}-androidTest.apk"
     )
     proof_paths = [
         Path(__file__).resolve(),
@@ -317,6 +320,8 @@ def main():
                 str(chain_output),
                 "--offline-action-recovery",
                 "--reset-test-apps",
+                "--variant",
+                args.variant,
             ],
             cwd=ROOT,
             env=chain_env,
@@ -372,10 +377,11 @@ def main():
         result.update(
             locale=args.locale,
             api=args.api,
+            variant=args.variant,
             system_image=system_image_package(args.api),
             physical_device=False,
             production_provider=False,
-            help_delivery=False,
+            help_delivery=True,
             sha256={str(path.relative_to(ROOT)): sha256(path) for path in proof_paths},
         )
         (output / "result.json").write_text(json.dumps(result, indent=2) + "\n")

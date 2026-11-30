@@ -19,7 +19,7 @@ SharedLoginActivity from #59 (two independent installations)
 
 The single shared launcher uses these real adapters in Debug. Caregiver Plans contains actual images/plans/editor; Settings contains pairing, authorized Elder selection, revocation, sign-out and the original language switch. The #92 header and destinations use the same Activity-owned business ViewModel and trusted current-Elder context. Records remains an explicit unfinished destination. UI calls ViewModels; ViewModels consume Repository interfaces. HTTP responses update private, account/environment/installation-scoped Room rows; they are not a separate UI data source. Multiple active relationships require selection from the server-authorized list. Pending requests grant no current-Elder context.
 
-Entry routing, business ViewModel/content and interface-only service composition are shared in `src/main`. The HTTP/cache implementations and anonymous-login controls stay in `src/debug`; Release supplies no anonymous controls or authenticated provider and registers no Debug Application, Internet permission or cleartext opt-in. Both variants launch the original #59 SharedLoginActivity. Release phone forms remain unfinished; this does not claim production login is connected.
+Entry routing, business ViewModel/content and interface-only service composition are shared in `src/main`. The HTTP/cache implementations, reminder runtime and installation sign-in now also live in `src/main`, so Debug and the `releaseAcceptance` variant use the same code path. The production `release` build has no cleartext opt-in and requires an HTTPS `SERVER_URL`. `releaseAcceptance` is debuggable and signed with the debug key solely for device/instrumentation acceptance; it is not the production signing identity. Installation-bound auth is the frozen P0 compromise, not verified phone identity; ADR-0010 remains the future phone path.
 
 The temporary DebugChainActivity, legacy MainActivity role chooser and duplicate entry buttons are removed. The original #82 photo Activity and #86 editor are mounted in the real role flow. The #92 explicit Debug preview and editor fixture remain test-only entry points using those same components, with no normal navigation link and no second business screen.
 
@@ -44,8 +44,8 @@ Prerequisites: JDK 17, SDK 35, Gradle wrapper, two independent Android installat
 
 ```sh
 CHAIN_PHOTO_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/group33-debug-photos.XXXXXX")"
-PHOTO_ENABLED=true PLAN_ENABLED=true PERSISTENCE_MODE=memory \
-  PHOTO_OBJECT_ROOT="$CHAIN_PHOTO_ROOT" \
+PHOTO_ENABLED=true PLAN_ENABLED=true OCCURRENCE_ENABLED=true DOSE_GROUP_ENABLED=true HELP_ENABLED=true \
+  PERSISTENCE_MODE=memory PHOTO_OBJECT_ROOT="$CHAIN_PHOTO_ROOT" \
   ./gradlew :server:bootRun --args='--server.port=18082 --server.address=127.0.0.1'
 ```
 
@@ -114,9 +114,11 @@ The live-dose integration reuses the due-card controls and bilingual labels from
 
 The due page applies Taken or Remind later to the whole displayed group. An atomic Room transaction rechecks the active account, membership and exclusive response deadline, updates the occurrences, and persists one local action ID. Snooze schedules the next prompt ten minutes later within the original response window. The UI acknowledges local recording. Unseen remote plan changes arrive through the existing refresh path.
 
-The dose-action slice is opt-in with `OCCURRENCE_ENABLED=true DOSE_GROUP_ENABLED=true`. Android registers the group's frozen occurrences and submits with the original action ID. A transport failure retains the Android queue and a retry sends the same action. The paired Caregiver overview and history consume the same cache and display the accepted Taken time. In `postgres-local` mode, apply and validate the matching Flyway release before starting the service. The event projection and original receipt commit in one transaction, and a restarted Server can replay the receipt. The memory runtime remains available for development fixtures and loses its records on restart. The full V2 protocol, Help, and Caregiver follow-up remain separate.
+The dose-action slice is opt-in with `OCCURRENCE_ENABLED=true DOSE_GROUP_ENABLED=true`. Android registers the group's frozen occurrences and submits with the original action ID. A transport failure retains the Android queue and a retry sends the same action. The paired Caregiver overview and history consume the same cache and display the accepted Taken time and any pending Help follow-up. In `postgres-local` mode, apply and validate the matching Flyway release before starting the service. The event projection and original receipt commit in one transaction, and a restarted Server can replay the receipt. The memory runtime remains available for development fixtures and loses its records on restart.
 
-Run the two-emulator harness with `--dose-upload` to create a timed plan through real HTTP, verify the OS notification, record Taken from the Elder screen, and check that the Caregiver sees the accepted event in both overview and history. The `--live-dose` variant additionally exercises a time-controlled local snooze without uploading the artificial clock fixture. `--offline-action-recovery` implies both options and uses Android airplane/data/Wi-Fi controls after the real alarm but before Taken: it proves the UI reports only the local commit, the original S1 action remains pending, the target process ends, and a new process automatically uploads the same action after host-restored connectivity before the Caregiver check. The harness restores networking immediately after the offline Elder phase, including before evaluating its result. All variants use fictional data.
+The minimal P0 Help slice is opt-in with `HELP_ENABLED=true`. Elder Help posts `/api/v1/help` with the original action ID; the Server commits the original intent, the accepted receipt and one `caregiver_follow_up` in one transaction. Replaying the same action returns the same receipt, while key reuse with a different payload is rejected. A missing or unavailable route stays retryable and never becomes a success. The Caregiver overview refreshes the follow-up projection and shows `Needs contact` without marking the work resolved. The broader V2 probe/follow-up protocol remains separate.
+
+Run the two-emulator harness with `--dose-upload` to create a timed plan through real HTTP, verify the OS notification, record Taken from the Elder screen, and check that the Caregiver sees the accepted event in both overview and history. The chain then records Snooze through the real Server, reopens the same occurrence ten minutes later, sends the real notification Help action, and proves a cold process uploads the unchanged Help action after host-restored connectivity. The Caregiver refresh must show both the accepted Snooze and `Needs contact`. The `--live-dose` variant additionally exercises a time-controlled local snooze without uploading the artificial clock fixture. `--offline-action-recovery` implies both options and uses Android airplane/data/Wi-Fi controls after the real alarm but before the Elder action: it proves the UI reports only the local commit, the original S1 action remains pending, the target process ends, and a new process automatically uploads the same action after host-restored connectivity before the Caregiver check. The harness restores networking immediately after each offline Elder phase, including before evaluating its result. All variants use fictional data.
 
 ## Persistence and concurrency boundaries
 
@@ -137,3 +139,20 @@ The plan and medication GETs use the same captured client session and are publis
 ## Validation record
 
 Current merge gates and named review scopes are in [the merge-readiness checklist](PR110_MERGE_READINESS.md). Final execution details, screenshots and phase results are recorded in [the integration evidence](evidence/DEBUG_ONLINE_CHAIN.md). Local build commands are `gate1Check test :android-app:assembleRelease :android-app:assembleDebugAndroidTest`; ordinary tests, device phases, caches and deferred physical/Server-persistence evidence are reported separately.
+
+## Release acceptance variant (P0 hardening)
+
+The `releaseAcceptance` build type runs the same `ChainApplication`, `ChainRepository`, Room cache, reminder runtime and installation sign-in as the validated P0 chain. It is `debuggable` only so instrumentation can use the controlled clock and `run-as` bridge; its resources and business code are the release path, and it is signed with the debug key for a handoff device check. It is **not** the production signing identity.
+
+```sh
+./gradlew :android-app:assembleReleaseAcceptance \
+  :android-app:assembleReleaseAcceptanceAndroidTest \
+  -PtestBuildType=releaseAcceptance \
+  -PserverUrl=https://<deployed-server>
+```
+
+Production `release` uses the same Java/Kotlin sources and requires an HTTPS `SERVER_URL`; it does not allow cleartext and does not expose the acceptance clock. The chain harness accepts `--variant releaseAcceptance`, so the same 22 phases can target a deployed Server.
+
+Installation-bound authentication is intentionally recorded as the P0 compromise: a persisted `anonymous_identity` account plus installation-scoped session, not verified phone identity. ADR-0010's phone binding remains the future production path and its independent security review is still required.
+
+The Render + Supabase deployment candidate (#148/#149) and current V1–V11 schema initialization still require lead-owned accounts, private credentials and a forward schema gate; a successful Release acceptance requires those to be deployed before the chain can run against the public HTTPS origin.
