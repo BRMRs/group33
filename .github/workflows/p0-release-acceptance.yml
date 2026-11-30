@@ -2,6 +2,13 @@ name: P0 release acceptance
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'android-app/**'
+      - '.github/workflows/p0-release-acceptance.yml'
+      - 'scripts/run_debug_online_chain.py'
+      - 'scripts/run_p0_two_emulator_api35.py'
+      - 'docs/contracts/GATE1_ARTIFACTS.sha256'
 
 permissions:
   contents: read
@@ -23,7 +30,7 @@ jobs:
       - name: Check out exact head
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Verify review artifact checksums
         run: shasum -a 256 -c docs/contracts/GATE1_ARTIFACTS.sha256
@@ -73,7 +80,7 @@ jobs:
 
       - name: Run bilingual release acceptance loop
         env:
-          EXPECTED_HEAD: ${{ github.sha }}
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: >-
           python3 scripts/run_p0_two_emulator_api35.py
           --variant releaseAcceptance
