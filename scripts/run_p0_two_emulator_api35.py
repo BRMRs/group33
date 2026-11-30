@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Run the existing offline P0 Debug chain on two job-owned API27 or API35 AVDs.
 
-This is acceptance infrastructure for the Debug anonymous/memory-service path. It does not
-claim Release authentication, Help delivery, cloud deployment or physical-device acceptance.
+This is acceptance infrastructure for the Debug anonymous/memory-service path. It covers Taken,
+Snooze and Help persistence plus the caregiver refresh. It does not claim Release authentication,
+cloud deployment or physical-device acceptance.
 """
 
 import argparse
@@ -375,7 +376,7 @@ def main():
             system_image=system_image_package(args.api),
             physical_device=False,
             production_provider=False,
-            help_delivery=False,
+            help_delivery=True,
             sha256={str(path.relative_to(ROOT)): sha256(path) for path in proof_paths},
         )
         (output / "result.json").write_text(json.dumps(result, indent=2) + "\n")

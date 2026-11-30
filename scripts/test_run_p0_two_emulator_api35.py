@@ -13,6 +13,20 @@ from run_debug_online_chain import inspect_instrumentation, network_toggle_comma
 class VerifyChainResultsTest(unittest.TestCase):
     def test_shared_phase_plan_includes_the_full_offline_acceptance_tail(self):
         self.assertEqual(expected_phases(), phases_for(live_dose=True, dose_upload=True))
+        phases = [phase for phase, _ in expected_phases()]
+        self.assertIn("elder-live-snooze-help", phases)
+        self.assertIn("elder-live-help-restart", phases)
+        self.assertEqual("caregiver-sees-taken", phases[-3])
+
+    def test_rejects_a_missing_help_recovery_phase(self):
+        complete = [
+            {"phase": phase, "role": role, "passed": True}
+            for phase, role in expected_phases()
+        ]
+        missing = [row for row in complete if row["phase"] != "elder-live-help-restart"]
+
+        with self.assertRaisesRegex(ValueError, "elder-live-help-restart"):
+            verify_chain_results(missing)
 
     def test_instrumentation_result_rejects_skipped_or_duplicate_completion(self):
         passed = """INSTRUMENTATION_STATUS: class=com.example.FlowTest

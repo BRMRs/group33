@@ -606,6 +606,10 @@ class ChainOnlineFlowTest {
                     it.notification.channelId == com.group33.medicationreminder.core.reminder.ReminderNotifications.CHANNEL_ID
                 } }
 
+                val next = taken.occurrences.filter {
+                    it.key.planId == planId && it.plannedAt > plannedAt
+                }.minByOrNull { it.plannedAt }
+                checkNotNull(next) { "The live plan must expose the next occurrence" }
                 var localActionId: String? = null
                 var localDispatchAttempts: Int? = null
                 if (offlineRecovery) {
@@ -627,17 +631,17 @@ class ChainOnlineFlowTest {
                         }
                     } finally { cache.close() }
                 } else {
-                    // Test the next occurrence's snooze transaction without advancing the emulator clock.
-                    val tomorrow = taken.occurrences.first { it.key.planId == planId && it.plannedAt > plannedAt }
-                    val instant = java.time.Instant.ofEpochMilli(tomorrow.plannedAt + 1)
+                    // Local-only snooze check for the non-upload variant; the upload variant
+                    // exercises snooze through the real Server path in the next phase.
+                    val instant = java.time.Instant.ofEpochMilli(next.plannedAt + 1)
                     val clock = java.time.Clock.fixed(instant, java.time.ZoneOffset.UTC)
                     val futureGroup = checkNotNull(com.group33.medicationreminder.elder.dueElderDose(taken.occurrences, clock))
-                    assertTrue(futureGroup.keys.contains(tomorrow.key))
+                    assertTrue(futureGroup.keys.contains(next.key))
                     val snooze = success(repository.localElderDoses(trusted, clock, futureGroup to DoseActionKind.REMIND_LATER))
                     assertTrue(snooze.actionRecorded)
-                    val snoozed = snooze.occurrences.single { it.key == tomorrow.key }
-                    assertEquals(tomorrow.plannedAt + 600_001L, snoozed.snoozedUntil)
-                    assertEquals(tomorrow.plannedAt, snoozed.plannedAt)
+                    val snoozed = snooze.occurrences.single { it.key == next.key }
+                    assertEquals(next.plannedAt + 600_001L, snoozed.snoozedUntil)
+                    assertEquals(next.plannedAt, snoozed.plannedAt)
                     assertFalse(success(repository.localElderDoses(trusted, clock,
                         futureGroup to DoseActionKind.REMIND_LATER)).actionRecorded)
                 }
@@ -645,6 +649,9 @@ class ChainOnlineFlowTest {
                     .put("localDoseGroupId", runtimeGroup.groupId)
                     .put("liveDoseLocalDate", frozen.key.localDate)
                     .put("liveDoseLocalTime", frozen.key.localTime)
+                    .put("localNextDoseAt", next.plannedAt)
+                    .put("localNextDoseLocalDate", next.key.localDate)
+                    .put("localNextDoseLocalTime", next.key.localTime)
                     .apply { if (localActionId != null) {
                         put("localDoseActionId", localActionId)
                         put("localDoseDispatchAttempts", localDispatchAttempts)
@@ -708,6 +715,163 @@ class ChainOnlineFlowTest {
                     } finally { cache.close() }
                 }
             }
+            "elder-live-snooze-help" -> {
+                val b = read()
+                ready()
+                val activity = launch()
+                val planId = b.getString("liveDosePlan")
+                val nextAt = b.getLong("localNextDoseAt")
+                val trusted = checkNotNull(s.trusted.value)
+                val runtime = com.group33.medicationreminder.core.reminder.ReminderDatabase.open(app).reminders()
+                val nextClock = java.time.Clock.fixed(
+                    java.time.Instant.ofEpochMilli(nextAt + 1), java.time.ZoneOffset.UTC)
+                app.elderDoses.setClockForTest(nextClock)
+                app.elderDoses.refresh()
+                val nextDeadline = android.os.SystemClock.elapsedRealtime() + 20_000
+                while (app.elderDoses.state.value.due?.occurrences?.any { it.plannedAt == nextAt } != true) {
+                    if (android.os.SystemClock.elapsedRealtime() >= nextDeadline) {
+                        val snapshot = success(repository.localElderDoses(trusted, nextClock)).occurrences
+                        fail("No due for nextAt=$nextAt state=${app.elderDoses.state.value} " +
+                            "occurrences=${snapshot.map { it.plannedAt to it.snoozedUntil to it.takenAt }}")
+                    }
+                    delay(100)
+                }
+                val snoozeGroup = runtime.active().single { it.plannedAtEpochMillis == nextAt }
+                if (checkNotNull(runtime.find(snoozeGroup.groupId)).state !=
+                    com.group33.medicationreminder.core.reminder.ReminderState.RINGING.name) {
+                    com.group33.medicationreminder.core.reminder.ReminderCoordinator(app)
+                        .triggerDue(snoozeGroup.groupId, nextAt + 1)
+                }
+                val ringDeadline = android.os.SystemClock.elapsedRealtime() + 20_000
+                while (runtime.find(snoozeGroup.groupId)?.state !=
+                    com.group33.medicationreminder.core.reminder.ReminderState.RINGING.name) {
+                    if (android.os.SystemClock.elapsedRealtime() >= ringDeadline) {
+                        fail("Group did not ring: row=${runtime.find(snoozeGroup.groupId)} " +
+                            "due=${app.elderDoses.state.value.due}")
+                    }
+                    delay(100)
+                }
+                val buttonDeadline = android.os.SystemClock.elapsedRealtime() + 20_000
+                while (true) {
+                    var ready = false
+                    var enabled = false
+                    instrumentation.runOnMainSync {
+                        val button = activity.findViewById<Button>(R.id.due_remind_later_button)
+                        ready = button != null && button.isShown
+                        enabled = button?.isEnabled == true
+                    }
+                    if (ready && enabled) break
+                    if (android.os.SystemClock.elapsedRealtime() >= buttonDeadline) {
+                        fail("Remind button not ready: shown=$ready enabled=$enabled " +
+                            "due=${app.elderDoses.state.value.due}")
+                    }
+                    delay(100)
+                }
+                instrumentation.runOnMainSync {
+                    activity.findViewById<Button>(R.id.due_remind_later_button).performClick()
+                }
+                var snoozeAction: com.group33.medicationreminder.core.reminder.ReminderActionRow? = null
+                val actionDeadline = android.os.SystemClock.elapsedRealtime() + 20_000
+                while (snoozeAction == null) {
+                    val actions = runtime.actionsForGroup(snoozeGroup.groupId)
+                    snoozeAction = actions.firstOrNull {
+                        it.kind == com.group33.medicationreminder.core.reminder.ReminderActionKind.SNOOZE.name
+                    }
+                    if (snoozeAction == null && android.os.SystemClock.elapsedRealtime() >= actionDeadline) {
+                        fail("Snooze was not recorded: actions=${actions.map { it.kind to it.dispatchState }} " +
+                            "due=${app.elderDoses.state.value.due} session=${app.elderDoses.state.value.session}")
+                    }
+                    delay(100)
+                }
+                val snoozeRecord = checkNotNull(snoozeAction)
+                val ackDeadline = android.os.SystemClock.elapsedRealtime() + 20_000
+                while (runtime.action(snoozeRecord.actionId)?.dispatchState !=
+                    com.group33.medicationreminder.core.reminder.ReminderDispatchState.ACKNOWLEDGED.name) {
+                    if (android.os.SystemClock.elapsedRealtime() >= ackDeadline) {
+                        fail("Snooze was not acknowledged: ${runtime.action(snoozeRecord.actionId)}")
+                    }
+                    delay(100)
+                }
+                val snoozedUntil = snoozeRecord.recordedAtEpochMillis + 600_000L
+                val helpAt = snoozedUntil + 1
+                app.elderDoses.setClockForTest(java.time.Clock.fixed(
+                    java.time.Instant.ofEpochMilli(helpAt), java.time.ZoneOffset.UTC))
+                app.elderDoses.refresh()
+                val helpDeadline = android.os.SystemClock.elapsedRealtime() + 20_000
+                while (app.elderDoses.state.value.due?.occurrences?.any { it.plannedAt == nextAt } != true) {
+                    if (android.os.SystemClock.elapsedRealtime() >= helpDeadline) {
+                        fail("No snoozed due for nextAt=$nextAt helpAt=$helpAt state=${app.elderDoses.state.value} " +
+                            "rows=${runtime.active().map { it.plannedAtEpochMillis to it.state to it.snoozedUntilEpochMillis }}")
+                    }
+                    delay(100)
+                }
+                val groupRow = runtime.active().single { it.plannedAtEpochMillis == nextAt }
+                assertTrue(com.group33.medicationreminder.core.reminder.ReminderCoordinator(app)
+                    .triggerDue(groupRow.groupId, helpAt))
+                val notification = com.group33.medicationreminder.core.reminder.ReminderNotifications.build(
+                    app, checkNotNull(runtime.find(groupRow.groupId)))
+                // The notification uses the durable app locale; Help is always the final action
+                // after Taken and the optional Snooze, so do not depend on the test process locale.
+                val helpAction = notification.actions.last()
+                setNetworkOffline(true)
+                val offlineDeadline = android.os.SystemClock.elapsedRealtime() + 60_000
+                while (app.getSystemService(android.net.ConnectivityManager::class.java).activeNetwork != null) {
+                    if (android.os.SystemClock.elapsedRealtime() >= offlineDeadline) {
+                        fail("Elder network did not become offline")
+                    }
+                    delay(200)
+                }
+                helpAction.actionIntent.send()
+                var help: com.group33.medicationreminder.core.reminder.ReminderActionRow? = null
+                val helpRecordDeadline = android.os.SystemClock.elapsedRealtime() + 20_000
+                while (help == null) {
+                    val actions = runtime.actionsForGroup(groupRow.groupId)
+                    help = actions.firstOrNull {
+                        it.kind == com.group33.medicationreminder.core.reminder.ReminderActionKind.HELP.name
+                    }
+                    if (help == null && android.os.SystemClock.elapsedRealtime() >= helpRecordDeadline) {
+                        fail("Help was not recorded: actions=${actions.map { it.kind to it.dispatchState }} " +
+                            "row=${runtime.find(groupRow.groupId)} titles=${notification.actions.map { it.title }}")
+                    }
+                    delay(100)
+                }
+                val helpActionRow = checkNotNull(help)
+                assertEquals(com.group33.medicationreminder.core.reminder.ReminderDispatchState.PENDING.name,
+                    helpActionRow.dispatchState)
+                assertEquals(groupRow.groupId, helpActionRow.groupId)
+                assertEquals(planId, checkNotNull(runtime.registration(groupRow.groupId)).occurrences.single().planId)
+                write(b.put("helpActionId", helpActionRow.actionId)
+                    .put("helpGroupId", groupRow.groupId)
+                    .put("helpDoseAt", nextAt)
+                    .put("helpLocalDate", b.getString("localNextDoseLocalDate"))
+                    .put("helpLocalTime", b.getString("localNextDoseLocalTime"))
+                    .put("helpPid", android.os.Process.myPid())
+                    .put("helpActionAt", helpAt)
+                    .put("snoozedUntil", snoozedUntil))
+            }
+            "elder-live-help-restart" -> {
+                val b = read()
+                ready()
+                assertNotEquals(b.getInt("helpPid"), android.os.Process.myPid())
+                val actionId = b.getString("helpActionId")
+                val runtime = com.group33.medicationreminder.core.reminder.ReminderDatabase.open(app).reminders()
+                val deadline = android.os.SystemClock.elapsedRealtime() + 55_000
+                while (true) {
+                    if (runtime.action(actionId)?.dispatchState ==
+                        com.group33.medicationreminder.core.reminder.ReminderDispatchState.ACKNOWLEDGED.name) break
+                    if (android.os.SystemClock.elapsedRealtime() >= deadline) {
+                        fail("Cold Help recovery stalled")
+                    }
+                    delay(100)
+                }
+                val action = checkNotNull(runtime.action(actionId))
+                assertEquals(com.group33.medicationreminder.core.reminder.ReminderActionKind.HELP.name, action.kind)
+                assertEquals(b.getString("helpGroupId"), action.groupId)
+                val registration = checkNotNull(runtime.registration(action.groupId))
+                assertEquals(b.getLong("helpDoseAt"), registration.group.plannedAtEpochMillis)
+                assertEquals(b.getString("helpLocalDate"), registration.occurrences.single().localDate)
+                assertEquals(b.getString("helpLocalTime"), registration.occurrences.single().localTime)
+            }
             "caregiver-sees-taken" -> {
                 val b = read()
                 ready()
@@ -716,7 +880,9 @@ class ChainOnlineFlowTest {
                 val elderId = b.getString("elderId")
                 val date = java.time.Instant.ofEpochMilli(b.getLong("liveDoseAt"))
                     .atZone(java.time.ZoneId.of("Asia/Shanghai")).toLocalDate().toString()
-                val range = LocalDateRange(date, date)
+                val helpDate = java.time.Instant.ofEpochMilli(b.getLong("helpDoseAt"))
+                    .atZone(java.time.ZoneId.of("Asia/Shanghai")).toLocalDate().toString()
+                val range = LocalDateRange(minOf(date, helpDate), maxOf(date, helpDate))
                 val planId = b.getString("liveDosePlan")
                 var accepted: DoseEventState? = null
                 println("Checking accepted server dose")
@@ -731,6 +897,24 @@ class ChainOnlineFlowTest {
                 assertEquals(b.getString("liveDoseLocalDate"), acceptedEvent.occurrence.localDate)
                 assertEquals(b.getString("liveDoseLocalTime"), acceptedEvent.occurrence.localTime)
                 assertEquals(b.getLong("localTakenAt"), acceptedEvent.serverAcceptedTakenAtEpochMillis)
+                println("Checking accepted Snooze and pending Help follow-up")
+                waitUntil {
+                    success(repository.refresh(elderId, range))
+                    val snoozed = repository.observeEvents(elderId, range).first().value.singleOrNull {
+                        it.occurrence.localDate == b.getString("helpLocalDate") &&
+                            it.occurrence.localTime == b.getString("helpLocalTime")
+                    }
+                    snoozed?.lastAcceptedStatus == com.group33.shared.model.DoseStatus.SNOOZED
+                }
+                val helpActionId = b.getString("helpActionId")
+                val overview = withTimeout(20_000) {
+                    repository.observeOverview(elderId, range).first { cached ->
+                        cached.value.followUps.any { it.actionId == helpActionId }
+                    }
+                }
+                val followUp = overview.value.followUps.single { it.actionId == helpActionId }
+                assertEquals(com.group33.shared.contract.CaregiverFollowUpState.NEEDS_CONTACT, followUp.state)
+                assertEquals(b.getLong("helpActionAt"), followUp.occurredAtEpochMillis)
                 println("Checking overview dose display")
                 fun hasAcceptedText(): Boolean {
                     var found = false
@@ -742,8 +926,16 @@ class ChainOnlineFlowTest {
                     }
                     return found
                 }
+                fun hasNeedsContactText(): Boolean {
+                    var found = false
+                    instrumentation.runOnMainSync {
+                        found = descendants(activity.window.decorView).filterIsInstance<TextView>()
+                            .any { it.isShown && it.text.contains(activity.getString(R.string.c3_needs_contact)) }
+                    }
+                    return found
+                }
                 click(activity, R.string.dose_records_refresh)
-                waitUntil { hasAcceptedText() }
+                waitUntil { hasAcceptedText() && hasNeedsContactText() }
                 println("Checking history dose display")
                 nav(activity, R.id.nav_records)
                 waitUntil { hasAcceptedText() }
