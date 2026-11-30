@@ -847,8 +847,21 @@ class ChainOnlineFlowTest {
                     delay(100)
                 }
                 val groupRow = runtime.active().single { it.plannedAtEpochMillis == nextAt }
-                assertTrue(com.group33.medicationreminder.core.reminder.ReminderCoordinator(app)
-                    .triggerDue(groupRow.groupId, helpAt))
+                // With the real wall clock the scheduled alarm can claim and ring the group
+                // before this explicit trigger. Accept either path, but require a ringing group.
+                if (runtime.find(groupRow.groupId)?.state !=
+                    com.group33.medicationreminder.core.reminder.ReminderState.RINGING.name) {
+                    com.group33.medicationreminder.core.reminder.ReminderCoordinator(app)
+                        .triggerDue(groupRow.groupId, helpAt)
+                }
+                val helpRingDeadline = android.os.SystemClock.elapsedRealtime() + 45_000
+                while (runtime.find(groupRow.groupId)?.state !=
+                    com.group33.medicationreminder.core.reminder.ReminderState.RINGING.name) {
+                    if (android.os.SystemClock.elapsedRealtime() >= helpRingDeadline) {
+                        fail("Snoozed group did not ring: ${runtime.find(groupRow.groupId)}")
+                    }
+                    delay(100)
+                }
                 val notification = com.group33.medicationreminder.core.reminder.ReminderNotifications.build(
                     app, checkNotNull(runtime.find(groupRow.groupId)))
                 // The notification uses the durable app locale; Help is always the final action
