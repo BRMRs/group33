@@ -143,7 +143,9 @@ internal class DebugDoseReminders(
             } else {
                 coordinator.register(runtime)
                 members.mapNotNull { it.snoozedUntil }.distinct().singleOrNull()?.let { until ->
-                    coordinator.restoreSnooze(runtime.groupId, until, clock.millis())
+                    // A due snooze must stay claimed/ringing. Re-applying a past snooze here
+                    // would put the group back to SNOOZED after the alarm already fired.
+                    if (until > clock.millis()) coordinator.restoreSnooze(runtime.groupId, until, clock.millis())
                 }
             }
         }
