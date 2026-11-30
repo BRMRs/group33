@@ -253,34 +253,70 @@ class ChainOnlineFlowTest {
                 instrumentation.runOnMainSync { photoActivity!!.finish() }
                 instrumentation.removeMonitor(monitor)
             }
-            "caregiver-plan-ui" -> {
+            "caregiver-plan-ui", "caregiver-capture-plan-ui" -> {
                 val b = read(); ready(); val activity = launch()
                 success(s.pairing.refresh()); success(s.photos.refresh(b.getString("elderId")))
                 val relationships = s.pairing.observeRelationships().first { it.access == AccessState.AUTHORIZED }
                 val active = CaregiverContextResolver.resolve(s.auth.observeSession().first(), s.trusted.value,
                     relationships, b.getString("relationshipId")) as CaregiverContextState.Active
                 assertEquals(b.getString("elderId"), active.context.elderId)
+                val ownPhoto = phase == "caregiver-capture-plan-ui"
+                if (ownPhoto) {
+                    waitUntil {
+                        var clicked = false
+                        instrumentation.runOnMainSync {
+                            val add = activity.findViewById<View>(R.id.caregiver_new_plan)
+                            if (add.isShown) clicked = add.performClick()
+                        }
+                        clicked
+                    }
+                    val camera = foreground(ElderPhotoActivity::class.java) as ElderPhotoActivity
+                    val source = File(app.cacheDir, "elder-camera/caregiver-fictional.png").apply { parentFile!!.mkdirs() }
+                    val image = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.CYAN) }
+                    source.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    image.recycle()
+                    val hash = MessageDigest.getInstance("SHA-256").digest(source.readBytes()).joinToString("") { "%02x".format(it) }
+                    val uri = FileProvider.getUriForFile(app, "${app.packageName}.elderphotos", source)
+                    val photoModel = ViewModelProvider(camera)[ElderPhotoSubmitViewModel::class.java]
+                    instrumentation.runOnMainSync {
+                        assertTrue(camera.findViewById<View>(R.id.photo_camera).isShown)
+                        assertTrue(camera.findViewById<View>(R.id.photo_choose).isShown)
+                        photoModel.select(uri.toString())
+                    }
+                    withTimeout(10_000) { photoModel.state.first { it.stage == PhotoStage.PREVIEW } }
+                    click(camera, R.string.c2_photo_continue)
+                    val uploaded = withTimeout(20_000) {
+                        s.commands.observeCommands().first { rows ->
+                            rows.any { it.commandKind == OnlineCommandKind.SUBMIT_PHOTO &&
+                                it.state == OnlineCommandState.CONFIRMED && it.cacheState == CacheState.APPLIED }
+                        }.single { it.commandKind == OnlineCommandKind.SUBMIT_PHOTO }
+                    }
+                    assertEquals(active.context.elderId, uploaded.targetId)
+                    b.put("photoId", checkNotNull(uploaded.resultRef).id).put("photoHash", hash)
+                }
                 val content = success(s.photos.loadContent(b.getString("photoId")))
                 val hash = content.openStream().use { MessageDigest.getInstance("SHA-256").digest(it.readBytes()) }
                     .joinToString("") { "%02x".format(it) }
                 assertEquals(b.getString("photoHash"), hash)
                 val nav = activity.findViewById<com.google.android.material.bottomnavigation.BottomNavigationView>(R.id.bottom_navigation)
-                waitUntil {
-                    var exists = false
-                    instrumentation.runOnMainSync {
-                        exists = activity.findViewById<View>(R.id.c2_photo_inbox_notice)?.isShown == true &&
-                            nav.getBadge(R.id.nav_plans)?.number == 1
+                if (!ownPhoto) {
+                    waitUntil {
+                        var exists = false
+                        instrumentation.runOnMainSync {
+                            exists = activity.findViewById<View>(R.id.c2_photo_inbox_notice)?.isShown == true &&
+                                nav.getBadge(R.id.nav_plans)?.number == 1
+                        }
+                        exists
                     }
-                    exists
-                }
-                instrumentation.runOnMainSync { assertTrue(activity.findViewById<View>(R.id.c2_photo_inbox_notice).performClick()) }
-                waitUntil {
-                    var opened = false
-                    instrumentation.runOnMainSync {
-                        val image = activity.findViewById<ImageView>(R.id.c2_inbox_photo)
-                        if (image.isShown && image.isClickable && image.drawable != null) opened = image.performClick()
+                    instrumentation.runOnMainSync { assertTrue(activity.findViewById<View>(R.id.c2_photo_inbox_notice).performClick()) }
+                    waitUntil {
+                        var opened = false
+                        instrumentation.runOnMainSync {
+                            val image = activity.findViewById<ImageView>(R.id.c2_inbox_photo)
+                            if (image.isShown && image.isClickable && image.drawable != null) opened = image.performClick()
+                        }
+                        opened
                     }
-                    opened
                 }
                 waitUntil {
                     var bound = false
@@ -303,16 +339,30 @@ class ChainOnlineFlowTest {
                 val plans = withTimeout(20_000) { s.plans.observePlans(b.getString("elderId")).first { it.access == AccessState.AUTHORIZED && it.value.isNotEmpty() } }
                 assertEquals(1, plans.value.size)
                 assertEquals("Asia/Shanghai", plans.value.single().executionTimeZoneId)
+                val medicationId = plans.value.single().medicationId
+                val dose = withTimeout(20_000) {
+                    s.plans.observeMedications(b.getString("elderId"))
+                        .first { it.access == AccessState.AUTHORIZED && it.value.any { med -> med.id == medicationId } }
+                        .value.single { it.id == medicationId }.dosageText
+                }
+                assertEquals(activity.getString(R.string.c2_editor_dosage_per_dose, "1"), dose)
                 val record = s.commands.observeCommands().first().single { it.commandKind == OnlineCommandKind.CONFIRM_PLAN }
                 assertEquals(OnlineCommandState.CONFIRMED, record.state)
                 success(s.commands.resume(record.operationId))
                 assertEquals(1, s.plans.observePlans(b.getString("elderId")).first().value.size)
                 waitUntil {
-                    var cleared = false
-                    instrumentation.runOnMainSync { cleared = nav.getBadge(R.id.nav_plans) == null }
-                    cleared
+                    var returned = false
+                    instrumentation.runOnMainSync {
+                        returned = nav.selectedItemId == R.id.nav_plans && nav.getBadge(R.id.nav_plans) == null &&
+                            activity.findViewById<View>(R.id.caregiver_new_plan).isShown &&
+                            !activity.findViewById<View>(R.id.c2_photo_inbox_screen).isShown &&
+                            descendants(activity.window.decorView).filterIsInstance<PlanEditorView>().none { it.isShown } &&
+                            descendants(activity.window.decorView).filterIsInstance<TextView>()
+                                .any { it.isShown && it.text.contains("Fictional medicine") }
+                    }
+                    returned
                 }
-                write(b.put("planId", plans.value.single().id).put("planOperation", record.operationId)
+                write(b.put("planId", plans.value.single().id).put("planOperation", record.operationId).put("doseText", dose)
                     .put("caregiverPid", android.os.Process.myPid()))
                 screenshot(activity, "caregiver-plan")
             }
@@ -362,6 +412,7 @@ class ChainOnlineFlowTest {
                 instrumentation.runOnMainSync {
                     assertTrue(activity.findViewById<View>(R.id.caregiver_new_plan).performClick())
                 }
+                click(foreground(ElderPhotoActivity::class.java), R.string.c2_ui_all_photos)
                 waitUntil { host!!.state.value.viewed?.metadata?.id == b.getString("photoId") }
                 instrumentation.runOnMainSync {
                     assertTrue(descendants(activity.window.decorView).filterIsInstance<ImageView>().any { it.isShown && it.drawable != null })
@@ -414,9 +465,10 @@ class ChainOnlineFlowTest {
                 val activity = launch()
                 val plans = withTimeout(20_000) { s.plans.observePlans(b.getString("elderId")).first { it.access == AccessState.AUTHORIZED && it.value.isNotEmpty() } }
                 assertEquals(b.getString("planId"), plans.value.single().id)
+                val dose = b.optString("doseText", activity.getString(R.string.c2_editor_dosage_per_dose, "1"))
                 waitUntil { var shown = false
                     instrumentation.runOnMainSync { shown = descendants(activity.window.decorView).filterIsInstance<TextView>()
-                        .any { it.text.contains("Fictional medicine") && it.text.contains(activity.getString(R.string.c2_editor_dosage_per_dose, "1")) && it.text.contains("08:00") }
+                        .any { it.text.contains("Fictional medicine") && it.text.contains(dose) && it.text.contains("08:00") }
                         assertTrue(descendants(activity.window.decorView).filterIsInstance<Button>().none {
                             it.isShown && (it.text == activity.getString(R.string.chain_refresh) ||
                                 it.text == activity.getString(R.string.chain_recover))

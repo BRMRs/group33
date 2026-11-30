@@ -1,12 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="c2_ui_new_plan">新建用药计划</string>
+    <string name="c2_photo_add_title">添加药品照片</string>
+    <string name="c2_photo_capture_instruction">请使用清晰的药盒正面照片，下一步填写用药计划。</string>
+    <string name="c2_photo_continue">使用照片并新建计划</string>
     <string name="c2_ui_empty_plan_title">暂无用药计划</string>
     <string name="c2_ui_empty_plan_hint">老人的用药计划会显示在这里</string>
     <string name="c2_ui_shared_data_load_failed">暂时无法更新共享的用药计划和照片。</string>
     <string name="c2_ui_retry_shared_data">重试</string>
     <plurals name="c2_ui_pending_photo_notice">
-        <item quantity="other">您收到 %d 张老人端传来的药品照片！</item>
+        <item quantity="other">有 %d 张待处理的药品照片。</item>
     </plurals>
     <plurals name="c2_ui_pending_photo_title">
         <item quantity="other">收到 %d 张药品照片</item>

@@ -68,6 +68,7 @@ internal class ChainViewModel(private val services: ChainServices,
     private var collection: Job? = null
     private var refreshJob: Job? = null
     private var decodedContent: PhotoContent? = null
+    private var uploadedPhotoToEdit: String? = null
     private var photoJob: Job? = null
     private var actionJob: Job? = null
     private var account = services.trusted.value.let { it?.scope to it?.generation }
@@ -287,6 +288,7 @@ internal class ChainViewModel(private val services: ChainServices,
         collection?.cancel(); refreshJob?.cancel(); photoJob?.cancel()
         features?.photos?.clearContext(); features?.browser?.clearContext()
         target = next; features = null; decodedContent = null
+        uploadedPhotoToEdit = null
         if (next?.caregiver != null) caregiverTargets[next.elderId] = next
         mutable.update { it.copy(photo = CaregiverPhotoState(), browser = PlanBrowserState(),
             viewed = null, photoDecodeFailed = false, editorPhotoId = null, sharedDataRefreshFailed = false) }
@@ -311,6 +313,11 @@ internal class ChainViewModel(private val services: ChainServices,
             combine(bound.photos.state, bound.browser.state) { photo, browser -> photo to browser }
                 .collect { (photo, browser) ->
                     if (target != next || !isCurrentCollection(mutable.value, next.trusted, next.elderId, next.caregiver)) return@collect
+                    val uploaded = uploadedPhotoToEdit
+                    if (uploaded != null && photo.selectedPhotoId != uploaded && photo.photos.any { it.id == uploaded }) {
+                        bound.photos.selectPhoto(uploaded)
+                        return@collect
+                    }
                     mutable.update { it.copy(photo = photo, browser = browser) }
                     val content = photo.content.takeIf { photo.contentStatus == PhotoContentStatus.AVAILABLE }
                     if (content !== decodedContent) {
@@ -326,15 +333,30 @@ internal class ChainViewModel(private val services: ChainServices,
     }
 
     fun viewPhoto(id: String) {
+        uploadedPhotoToEdit = null
         mutable.update { it.copy(editorPhotoId = null) }
         if (mutable.value.context is CaregiverContextState.Active) features?.photos?.selectPhoto(id)
     }
     fun createPlanForViewedPhoto() {
         val viewed = mutable.value.viewed ?: return
+        uploadedPhotoToEdit = null
         if (mutable.value.context is CaregiverContextState.Active)
             mutable.update { it.copy(editorPhotoId = viewed.metadata.id) }
     }
-    fun closePlanEditor() { mutable.update { it.copy(editorPhotoId = null) } }
+    fun createPlanForUploadedPhoto(id: String) {
+        if (mutable.value.context !is CaregiverContextState.Active) return
+        if (mutable.value.viewed?.metadata?.id == id) {
+            createPlanForViewedPhoto()
+        } else {
+            uploadedPhotoToEdit = id
+            mutable.update { it.copy(viewed = null, photoDecodeFailed = false, editorPhotoId = null) }
+            features?.photos?.selectPhoto(id)
+        }
+    }
+    fun closePlanEditor() {
+        uploadedPhotoToEdit = null
+        mutable.update { it.copy(editorPhotoId = null) }
+    }
     fun retryPhotoContent() { features?.photos?.retryContent() }
     fun retryPhotoDecode() {
         if (!mutable.value.photoDecodeFailed) return
@@ -360,8 +382,10 @@ internal class ChainViewModel(private val services: ChainServices,
                 if (isActive && target == next && decodedContent === content &&
                     bound.photos.state.value.selectedPhotoId == metadata.id &&
                     isCurrentCollection(mutable.value, next.trusted, next.elderId, next.caregiver)) {
+                    val createPlan = uploadedPhotoToEdit == metadata.id
+                    if (createPlan) uploadedPhotoToEdit = null
                     mutable.update { it.copy(viewed = ViewedPhoto(metadata, bitmap, next.trusted.scope,
-                        next.trusted.generation, next.elderId)) }
+                        next.trusted.generation, next.elderId), editorPhotoId = if (createPlan) metadata.id else it.editorPhotoId) }
                 } else bitmap.recycle()
             } catch (cancelled: CancellationException) { throw cancelled
             } catch (_: Exception) {

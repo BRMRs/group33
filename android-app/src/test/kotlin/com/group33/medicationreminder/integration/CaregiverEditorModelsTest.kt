@@ -16,7 +16,7 @@ class CaregiverEditorModelsTest {
         var cleared = false
         override fun onCleared() { cleared = true }
     }
-    private fun draft(owner: ViewModelStoreOwner): Draft = ViewModelProvider(owner,
+    private fun draft(models: CaregiverEditorModels, photoKey: String = "photo-a"): Draft = ViewModelProvider(models.storeFor(photoKey),
         object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T = Draft() as T
@@ -41,6 +41,20 @@ class CaregiverEditorModelsTest {
         models.select(a)
         assertTrue(oldB.cleared)
         assertNotSame(oldA, draft(models))
+    }
+
+    @Test fun finishingOneEditorKeepsOtherPhotoDrafts() {
+        val models = CaregiverEditorModels()
+        models.select(a)
+        val completed = draft(models)
+        val other = draft(models, "photo-b")
+
+        models.clearEditor("photo-a")
+
+        assertTrue(completed.cleared)
+        assertNotSame(completed, draft(models))
+        assertFalse(other.cleared)
+        assertSame(other, draft(models, "photo-b"))
     }
 
     @Test fun everyAuthorizationIdentityBoundaryDiscardsDraft() {

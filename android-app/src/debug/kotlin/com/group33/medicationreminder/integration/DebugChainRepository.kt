@@ -536,7 +536,8 @@ internal class DebugChainRepository(
                             publish(l) { onPairingCode(code) }
                         }
                     }
-                    OnlineCommandKind.SUBMIT_PHOTO -> refreshGate.withLock { refreshPhotos(l, l.scope.userId) }
+                    OnlineCommandKind.SUBMIT_PHOTO ->
+                        refreshGate.withLock { refreshPhotos(l, record.targetId ?: l.scope.userId) }
                     OnlineCommandKind.CONFIRM_PLAN, OnlineCommandKind.UPDATE_PLAN, OnlineCommandKind.DEACTIVATE_PLAN ->
                         refreshGate.withLock { refreshPlans(l, checkNotNull(record.targetId)) }
                     else -> value(refresh())
@@ -655,6 +656,10 @@ internal class DebugChainRepository(
         }
         if (response.status !in 200..299) return RecoveryReply.Rejected(remote(response)) to null
         val body = response.text()
+        if (claim.command.commandKind == OnlineCommandKind.SUBMIT_PHOTO) {
+            val photo = json.decodeFromString(MedicationPhotoView.serializer(), body)
+            check(photo.elderId == (claim.command.targetId ?: l.scope.userId))
+        }
         val id = if (body.isEmpty()) claim.command.targetId ?: claim.command.operationId
             else JSONObject(body).let { if (claim.command.commandKind == OnlineCommandKind.CONFIRM_PLAN) it.getJSONObject("plan").getString("id") else it.getString("id") }
         val resultKind = when (claim.command.commandKind) {
@@ -694,6 +699,11 @@ internal class DebugChainRepository(
             return OnlineCommandResult.NotSubmitted(command.operationId, local(LocalFailureCode.SESSION_NOT_READY))
         }
         if (command.scope != l.scope) return OnlineCommandResult.NotSubmitted(command.operationId, local(LocalFailureCode.SESSION_NOT_READY))
+        val elderId = when (mutableSession.value.user?.role) {
+            UserRole.ELDER -> l.scope.userId.takeIf { command.targetId == null }
+            UserRole.CAREGIVER -> command.targetId
+            null -> null
+        } ?: return OnlineCommandResult.NotSubmitted(command.operationId, local(LocalFailureCode.INVALID_INPUT))
         val payload = try { uploadGate.withLock { withContext(Dispatchers.IO) {
             require(source.byteCount in 1..5_242_880 && source.contentType in setOf("image/jpeg", "image/png"))
             val file = File(uploads, "${command.operationId}.image")
@@ -711,11 +721,13 @@ internal class DebugChainRepository(
                 } finally { temporary.delete() }
             }
             require(file.length() == source.byteCount && hash(file) == source.sha256)
-            envelope("POST", "/api/v1/elders/${segment(l.scope.userId)}/medication-photos")
+            envelope("POST", "/api/v1/elders/${segment(elderId)}/medication-photos")
                 .put("photo", file.name).put("photoType", source.contentType).put("byteCount", source.byteCount).put("sha256", source.sha256)
         } } } catch (cancelled: CancellationException) { throw cancelled
         } catch (_: Exception) { return OnlineCommandResult.NotSubmitted(command.operationId, local(LocalFailureCode.SOURCE_UNAVAILABLE)) }
-        return submit(command, OnlineCommandKind.SUBMIT_PHOTO, null, payload) { json.decodeFromString(MedicationPhotoView.serializer(), it) }
+        return submit(command, OnlineCommandKind.SUBMIT_PHOTO, command.targetId, payload) {
+            json.decodeFromString(MedicationPhotoView.serializer(), it)
+        }
     }
 
     override suspend fun confirm(elderId: String, draft: ConfirmReminderPlanRequest, command: CommandContext) =

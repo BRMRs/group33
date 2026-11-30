@@ -27,8 +27,8 @@ internal class MedicationPhotoController(private val actors: VerifiedPairingActo
     @PostMapping("/api/v1/elders/{elderId}/medication-photos", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
     fun upload(@AuthenticationPrincipal jwt: Jwt, @PathVariable elderId: String, request: MultipartHttpServletRequest): ResponseEntity<*> {
         val actor = actors.resolve(jwt)
-        if (actor.id != elderId) return error(HttpStatus.NOT_FOUND, "RESOURCE_NOT_ACCESSIBLE")
-        if (actor.role != UserRole.ELDER) return error(HttpStatus.FORBIDDEN, "ROLE_NOT_ALLOWED")
+        if (actor.role == UserRole.ELDER && actor.id != elderId) return error(HttpStatus.NOT_FOUND, "RESOURCE_NOT_ACCESSIBLE")
+        if (actor.role == UserRole.CAREGIVER && actor.id == elderId) return error(HttpStatus.FORBIDDEN, "ROLE_NOT_ALLOWED")
         noQuery(request)
         val key = Collections.list(request.getHeaders(ContractProtocol.IDEMPOTENCY_HEADER)).singleOrNull()?.takeIf { UUID_PATTERN.matches(it) } ?: malformed()
         if (request.multiFileMap.keys != setOf("file") || request.getFiles("file").size != 1 || request.parameterMap.isNotEmpty()) malformed()

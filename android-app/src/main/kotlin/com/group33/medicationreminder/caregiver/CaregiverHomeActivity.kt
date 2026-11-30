@@ -7,6 +7,7 @@ import android.view.View
 import android.widget.Toast
 import android.widget.ArrayAdapter
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -23,6 +24,7 @@ import com.group33.medicationreminder.Group33Application
 import com.group33.medicationreminder.R
 import com.group33.medicationreminder.core.data.contract.Outcome
 import com.group33.medicationreminder.databinding.ActivityCaregiverHomeBinding
+import com.group33.medicationreminder.elder.photo.CaregiverPhotoTarget
 import com.group33.medicationreminder.nextLanguageChoice
 import com.group33.medicationreminder.integration.OnlineFeatureContent
 import com.group33.medicationreminder.integration.ChainUi
@@ -48,6 +50,13 @@ class CaregiverHomeActivity : AppCompatActivity() {
         CaregiverNavigationViewModel.Factory(createCaregiverNavigationContextSource(this, localDemo))
     }
     private var content: OnlineFeatureContent? = null
+    private val capturePlanPhoto = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val data = result.data ?: return@registerForActivityResult
+        val target = CaregiverPhotoTarget.from(data) ?: return@registerForActivityResult
+        if (result.resultCode == RESULT_OK) content?.finishPlanPhoto(target,
+            data.getStringExtra(CaregiverPhotoTarget.PHOTO_ID),
+            data.getBooleanExtra(CaregiverPhotoTarget.BROWSE_SHARED, false))
+    }
     private var selectorState: ChainUi? = null
     private var elderOptions: List<CareRelationshipView> = emptyList()
     private var selectorLease: TrustedSessionContext? = null
@@ -87,6 +96,7 @@ class CaregiverHomeActivity : AppCompatActivity() {
         if (!localDemo) content = OnlineFeatureContent.install(
             this, binding.featureContent, UserRole.CAREGIVER, newPlanAction = binding.caregiverNewPlan,
             onPendingPhotos = ::showPendingPhotoBadge,
+            capturePlanPhoto = { target -> capturePlanPhoto.launch(CaregiverPhotoTarget.intent(this, target)) },
         ) { target ->
             binding.bottomNavigation.selectedItemId = when (target) {
                 CaregiverDestination.PLANS -> R.id.nav_plans

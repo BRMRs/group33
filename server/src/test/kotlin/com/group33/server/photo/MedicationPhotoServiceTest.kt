@@ -114,12 +114,33 @@ class MedicationPhotoServiceTest {
         }
         val service = service(storage = observed)
         inaccessible(service.upload(elder, otherElder.id, operation, image(), "image/png"))
-        inaccessible(service.upload(caregiver, elder.id, operation, image(), "image/png"))
+        inaccessible(service.upload(otherCaregiver, elder.id, operation, image(), "image/png"))
         rejected(service.upload(caregiver, caregiver.id, operation, image(), "image/png"), PhotoBusinessRejection.ROLE_NOT_ALLOWED)
         assertEquals(0, objectWrites)
         assertNull(store.photoTransaction { it.photoOperation(PhotoUploadKey(elder.id, operation)) })
-        assertNull(store.photoTransaction { it.photoOperation(PhotoUploadKey(caregiver.id, operation)) })
+        assertNull(store.photoTransaction { it.photoOperation(PhotoUploadKey(otherCaregiver.id, operation)) })
         assertTrue(objectNames().isEmpty())
+    }
+
+    @Test fun `caregiver revoked during object write cannot publish the photo`() {
+        val relationship = paired()
+        val attempt = key()
+        var stagedBytes = byteArrayOf()
+        val storage = object : PhotoObjectStore {
+            override fun putIfAbsent(key: PhotoObjectKey, source: InputStream): PhotoObjectKey {
+                stagedBytes = source.readBytes()
+                relationship(PairingDecisionService(store, clock).revoke(elder, relationship.id, key()))
+                return key
+            }
+            override fun read(key: PhotoObjectKey) = stagedBytes
+        }
+        val service = service(storage = storage)
+        inaccessible(service.upload(caregiver, elder.id, attempt, image(), "image/png"))
+        assertTrue(stagedBytes.isNotEmpty())
+        assertTrue(listed(service.list(elder, elder.id)).isEmpty())
+        val operation = store.photoTransaction { it.photoOperation(PhotoUploadKey(caregiver.id, attempt)) }
+        assertEquals(PhotoUploadState.STAGING, operation?.state)
+        assertNull(operation?.receipt)
     }
 
     @Test fun `complete private object remains invisible while its operation is staging`() {

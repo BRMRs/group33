@@ -36,6 +36,7 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.group33.medicationreminder.R
+import com.group33.medicationreminder.core.data.contract.CacheState
 import com.group33.medicationreminder.core.data.contract.OnlineCommandState
 import com.group33.medicationreminder.core.data.contract.RepositoryError
 import com.group33.shared.contract.MedicationPhotoView
@@ -1121,7 +1122,8 @@ class PlanEditorView @JvmOverloads constructor(
     /** decodedPhoto must match metadata and have been obtained by the trusted host. */
     fun bind(owner: LifecycleOwner, elderName: String, metadata: MedicationPhotoView?, decodedPhoto: Bitmap?,
              caregiverTimeZone: String?, elderTimeZone: String?,
-             formModel: PlanFormViewModel, saveModel: PlanSaveViewModel, planTimeZone: String? = null) {
+             formModel: PlanFormViewModel, saveModel: PlanSaveViewModel, planTimeZone: String? = null,
+             onSaved: () -> Unit = {}) {
         clear()
         val boundGeneration = generation
         form = formModel; save = saveModel
@@ -1209,7 +1211,12 @@ class PlanEditorView @JvmOverloads constructor(
                         timeError.text = timeMessage
                         timeError.isVisible = timeMessage != null
                     } }
-                    launch { saveModel.state.collect { renderSave(it) } }
+                    launch {
+                        saveModel.state.collect { state ->
+                            renderSave(state)
+                            if (state.status == PlanSaveStatus.CONFIRMED && state.cacheState == CacheState.APPLIED) onSaved()
+                        }
+                    }
                 }
             } finally {
                 if (generation == boundGeneration) clear()

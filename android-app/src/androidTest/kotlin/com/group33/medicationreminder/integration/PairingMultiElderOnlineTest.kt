@@ -10,6 +10,8 @@ import android.widget.TextView
 import android.widget.EditText
 import android.widget.ImageView
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import androidx.test.espresso.Espresso.onData
@@ -22,6 +24,7 @@ import com.group33.medicationreminder.R
 import com.group33.medicationreminder.caregiver.CaregiverHomeActivity
 import com.group33.medicationreminder.caregiver.plan.PlanEditorView
 import com.group33.medicationreminder.core.data.contract.*
+import com.group33.medicationreminder.elder.photo.ElderPhotoActivity
 import com.group33.shared.contract.*
 import com.group33.shared.model.AnonymousLoginRequest
 import com.group33.shared.model.AuthResponse
@@ -231,6 +234,15 @@ class PairingMultiElderOnlineTest {
             }
             instrumentation.runOnMainSync {
                 assertTrue(activity.findViewById<View>(R.id.caregiver_new_plan).performClick())
+            }
+            waitFor("shared photos action") {
+                var clicked = false
+                instrumentation.runOnMainSync {
+                    val capture = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                        .filterIsInstance<ElderPhotoActivity>().firstOrNull()
+                    clicked = capture?.findViewById<View>(R.id.photo_browse_shared)?.performClick() == true
+                }
+                clicked
             }
             waitFor("decoded photo for chosen Elder") { model.state.value.viewed?.elderId == relationship.elderId }
             instrumentation.runOnMainSync {

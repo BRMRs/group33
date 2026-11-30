@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="c2_ui_new_plan">New medication plan</string>
+    <string name="c2_photo_add_title">Add a medication photo</string>
+    <string name="c2_photo_capture_instruction">Use a clear photo of the front of the medicine box. You’ll enter the medication details in the next step.</string>
+    <string name="c2_photo_continue">Use photo and create plan</string>
     <string name="c2_ui_empty_plan_title">No medication plans yet</string>
     <string name="c2_ui_empty_plan_hint">The Elder’s medication plans will appear here</string>
     <string name="c2_ui_shared_data_load_failed">Could not refresh shared medication plans and photos.</string>
     <string name="c2_ui_retry_shared_data">Retry</string>
     <plurals name="c2_ui_pending_photo_notice">
-        <item quantity="one">You received %d medication photo from the Elder.</item>
-        <item quantity="other">You received %d medication photos from the Elder.</item>
+        <item quantity="one">%d medication photo to review.</item>
+        <item quantity="other">%d medication photos to review.</item>
     </plurals>
     <plurals name="c2_ui_pending_photo_title">
         <item quantity="one">%d new medication photo</item>

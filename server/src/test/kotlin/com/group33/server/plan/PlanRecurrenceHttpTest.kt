@@ -57,6 +57,52 @@ internal class PlanRecurrenceHttpTest(@Autowired private val mvc: MockMvc) {
         return http.json.decodeFromString(upload.contentAsString)
     }
 
+    @Test fun `caregiver upload is scoped to the current relationship and can be used to save a plan`() {
+        val elder = http.login(UserRole.ELDER)
+        val caregiver = http.login(UserRole.CAREGIVER)
+        val operation = key()
+        val elderPath = "/api/v1/elders/${elder.id}"
+        val png = ByteArrayOutputStream().use { out ->
+            assertTrue(ImageIO.write(BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), "png", out))
+            out.toByteArray()
+        }
+        fun upload(key: String = operation) = mvc.perform(multipart("$elderPath/medication-photos")
+            .file(MockMultipartFile("file", "fictional.png", "image/png", png))
+            .header("Authorization", "Bearer ${caregiver.token}").header(ContractProtocol.IDEMPOTENCY_HEADER, key))
+            .andReturn().response
+
+        http.failure(upload(), 404, "RESOURCE_NOT_ACCESSIBLE")
+        val pending = http.pending(elder, caregiver)
+        http.failure(upload(), 404, "RESOURCE_NOT_ACCESSIBLE")
+        val relationship = http.relationship(http.call(elder, "POST", "${PairingHttpFixture.REQUESTS}/${pending.id}/accept"))
+        val response = upload()
+        assertEquals(201, response.status, response.contentAsString)
+        val photo = http.json.decodeFromString<MedicationPhotoView>(response.contentAsString)
+        assertEquals(elder.id, photo.elderId)
+        assertEquals(response.contentAsString, upload().contentAsString)
+        val content = http.call(elder, "GET", "/api/v1/medication-photos/${photo.id}/content", null)
+        assertArrayEquals(png, content.contentAsByteArray)
+
+        val plansPath = "$elderPath/reminder-plans"
+        val beforeSave = http.json.decodeFromString<ReminderPlanCollection>(http.call(elder, "GET", plansPath, null).contentAsString)
+        assertTrue(beforeSave.items.isEmpty())
+        val input = ConfirmReminderPlanRequest(photo.id, MedicationText("Fictional medicine", "Fixture dose"),
+            ReminderPlanDraft(listOf("08:00"), "2026-11-29", zone.id), ack)
+        val save = http.call(caregiver, "POST", "$elderPath/reminder-plan-confirmations",
+            http.json.encodeToString(ConfirmReminderPlanRequest.serializer(), input), key())
+        assertEquals(201, save.status, save.contentAsString)
+        val confirmation = http.json.decodeFromString<ConfirmReminderPlanResponse>(save.contentAsString)
+        val plans = http.json.decodeFromString<ReminderPlanCollection>(http.call(elder, "GET", plansPath, null).contentAsString)
+        assertEquals(listOf(confirmation.plan), plans.items)
+
+        http.relationship(http.call(elder, "POST", "/api/v1/care-relationships/${relationship.id}/revoke"))
+        http.failure(upload(), 404, "RESOURCE_NOT_ACCESSIBLE")
+        http.failure(upload(key()), 404, "RESOURCE_NOT_ACCESSIBLE")
+        val replacement = http.pending(elder, caregiver)
+        http.relationship(http.call(elder, "POST", "${PairingHttpFixture.REQUESTS}/${replacement.id}/accept"))
+        http.failure(upload(), 409, "IDEMPOTENCY_KEY_REUSED")
+    }
+
     @Test fun `saved recurrence is read from both roles and off-day occurrences are rejected`() {
         val elder = http.login(UserRole.ELDER)
         val caregiver = http.login(UserRole.CAREGIVER)

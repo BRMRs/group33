@@ -11,6 +11,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
@@ -30,6 +32,7 @@ import com.group33.medicationreminder.caregiver.plan.*
 import com.group33.medicationreminder.caregiver.photo.*
 import com.group33.medicationreminder.core.data.contract.*
 import com.group33.medicationreminder.databinding.CaregiverPhotoInboxBinding
+import com.group33.medicationreminder.elder.photo.CaregiverPhotoTarget
 import com.group33.shared.contract.*
 import com.group33.shared.model.UserRole
 import java.time.LocalDate
@@ -46,6 +49,7 @@ internal class OnlineFeatureContent private constructor(
     private val services: ChainServices,
     private val newPlanAction: View?,
     private val onPendingPhotos: (Int) -> Unit,
+    private val capturePlanPhoto: (CaregiverElderContext) -> Unit,
     private val navigate: (CaregiverDestination) -> Unit,
 ) {
     private val column = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; host.addView(this) }
@@ -102,7 +106,9 @@ internal class OnlineFeatureContent private constructor(
 
     init {
         if (role == UserRole.CAREGIVER) {
-            newPlanAction?.setOnClickListener { openPhotoInbox(CaregiverPhotoInbox.ALL) }
+            newPlanAction?.setOnClickListener {
+                (model.state.value.context as? CaregiverContextState.Active)?.context?.let(capturePlanPhoto)
+            }
             photoNotice?.setOnClickListener { openPhotoInbox(CaregiverPhotoInbox.PENDING) }
             inboxView?.apply {
                 ViewCompat.setAccessibilityHeading(c2InboxHeading, true)
@@ -143,12 +149,25 @@ internal class OnlineFeatureContent private constructor(
         val state = model.state.value
         if (state.editorPhotoId != null) model.closePlanEditor()
         else if (editorModels.photoInbox != null) {
+            model.closePlanEditor()
             editorModels.openPhotoInbox(null)
             render(state)
         }
         else return false
         activity.findViewById<NestedScrollView>(R.id.caregiver_scroll)?.scrollTo(0, 0)
         return true
+    }
+
+    fun finishPlanPhoto(target: CaregiverPhotoTarget, photoId: String?, browseShared: Boolean) {
+        val active = (model.state.value.context as? CaregiverContextState.Active)?.context ?: return
+        if (!target.matches(active)) return
+        navigate(CaregiverDestination.PLANS)
+        if (browseShared) openPhotoInbox(CaregiverPhotoInbox.ALL)
+        else if (!photoId.isNullOrBlank()) {
+            editorModels.openPhotoInbox(CaregiverPhotoInbox.ALL)
+            model.createPlanForUploadedPhoto(photoId)
+            render(model.state.value)
+        }
     }
 
     private fun render(state: ChainUi) {
@@ -282,24 +301,26 @@ internal class OnlineFeatureContent private constructor(
         if (key != editorKey) {
             editorKey = key; editor.clear()
             editor.visibility = if (viewed == null) View.GONE else View.VISIBLE
-            if (viewed != null && active != null) {
-                fun <T : ViewModel> retained(type: Class<T>, name: String, create: () -> T): T =
-                    ViewModelProvider(editorModels, object : ViewModelProvider.Factory {
+            if (key != null && active != null) {
+                fun <T : ViewModel> retained(type: Class<T>, create: () -> T): T =
+                    ViewModelProvider(editorModels.storeFor(key), object : ViewModelProvider.Factory {
                         @Suppress("UNCHECKED_CAST") override fun <V : ViewModel> create(modelClass: Class<V>) = create() as V
-                    })[name, type]
+                    })[type]
                 val zone = planTimeZones.zoneFor(active)
-                val form = retained(PlanFormViewModel::class.java, "form:$key") {
+                val form = retained(PlanFormViewModel::class.java) {
                     PlanFormViewModel().apply { updateInput(PlanFormInput(localTimes = listOf("08:00"),
                         startDate = LocalDate.now(ZoneId.of(zone)).toString(), executionTimeZoneId = zone)) }
                 }
-                val save = retained(PlanSaveViewModel::class.java, "save:$key") {
+                val save = retained(PlanSaveViewModel::class.java) {
                     PlanSaveViewModel(viewed.elderId, viewed.scope, services.plans, services.commands)
                 }
                 editor.showBackTo(R.string.c2_ui_back_to_photos) {
                     backToPlanList()
                 }
                 editor.bind(activity, active.elderDisplayName, viewed.metadata, viewed.bitmap,
-                    ZoneId.systemDefault().id, null, form, save, planTimeZone = zone)
+                    ZoneId.systemDefault().id, null, form, save, planTimeZone = zone) {
+                    returnToPlansAfterSave(key, active, viewed.metadata.id)
+                }
                 scrollTo(editor)
             }
         }
@@ -309,6 +330,22 @@ internal class OnlineFeatureContent private constructor(
                 if (child is Button && child.text != activity.getString(R.string.chain_logout)) child.isEnabled = !state.busy
             }
         }
+    }
+
+    private fun returnToPlansAfterSave(key: String, context: CaregiverElderContext, photoId: String) {
+        val state = model.state.value
+        val current = (state.context as? CaregiverContextState.Active)?.context ?: return
+        if (destination != CaregiverDestination.PLANS || key != editorKey ||
+            state.editorPhotoId != photoId || !context.isCurrentFor(current)) return
+
+        editorModels.clearEditor(key)
+        editorModels.openPhotoInbox(null)
+        model.closePlanEditor()
+        WindowCompat.getInsetsController(activity.window, editor).hide(WindowInsetsCompat.Type.ime())
+        activity.findViewById<NestedScrollView>(R.id.caregiver_scroll)?.scrollTo(0, 0)
+        Snackbar.make(activity.findViewById(android.R.id.content), R.string.c2_plan_saved_title, Snackbar.LENGTH_SHORT)
+            .setAnchorView(R.id.bottom_navigation)
+            .show()
     }
 
     private fun openPlanTimeZoneSettings() {
@@ -392,8 +429,8 @@ internal class OnlineFeatureContent private constructor(
         }
     }
 
-    private fun planCard(parent: LinearLayout) = LinearLayout(activity).apply {
-        orientation = LinearLayout.VERTICAL
+    private fun planCard(parent: LinearLayout, direction: Int = LinearLayout.VERTICAL) = LinearLayout(activity).apply {
+        orientation = direction
         setPadding(dp(16), dp(12), dp(16), dp(12))
         background = GradientDrawable().apply {
             cornerRadius = dp(14).toFloat()
@@ -665,14 +702,51 @@ internal class OnlineFeatureContent private constructor(
         message?.let { text(data, it).id = R.id.plan_browser_status }
         if (browser.observationFailed) planAction(data, R.string.browse_retry_observation) { model.retryPlanObservation() }
         val medications = browser.medications?.value.orEmpty().associateBy { it.id }
-        fun showPlan(card: LinearLayout, plan: ReminderPlanView, time: String? = null) {
+        val inlineDosage = activity.resources.configuration.run { screenWidthDp >= 420 && fontScale < 1.3f }
+        fun showPlan(column: LinearLayout, plan: ReminderPlanView, time: String? = null) {
             val medication = medications[plan.medicationId]
             val name = medication?.displayName ?: activity.getString(R.string.browse_medication_unknown)
-            text(card).apply {
-                text = listOfNotNull(name, time?.let { plan.dosageByTime?.get(it) } ?: medication?.dosageText,
-                    recurrenceSummary(plan)).joinToString("\n")
-                gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                textSize = 16f
+            val dosage = time?.let { plan.dosageByTime?.get(it) } ?: medication?.dosageText
+            val row = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                ViewCompat.setScreenReaderFocusable(this, true)
+            }
+            column.addView(row, LinearLayout.LayoutParams(-1, -2).apply {
+                if (column.childCount > 0) topMargin = dp(12)
+            })
+            val nameAndDose = if (inlineDosage && dosage != null) {
+                LinearLayout(activity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    row.addView(this, LinearLayout.LayoutParams(-1, -2))
+                }
+            } else row
+            text(nameAndDose).apply {
+                text = name
+                textSize = 17f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextColor(ContextCompat.getColor(activity, R.color.group33_text_primary))
+                setPadding(0, 0, 0, 0)
+                if (nameAndDose !== row) layoutParams = LinearLayout.LayoutParams(0, -2, 3f)
+            }
+            dosage?.let { amount ->
+                text(nameAndDose).apply {
+                    text = amount
+                    textSize = 15f
+                    setTextColor(ContextCompat.getColor(activity, R.color.group33_text_secondary))
+                    if (nameAndDose !== row) {
+                        gravity = Gravity.END
+                        layoutParams = LinearLayout.LayoutParams(0, -2, 2f).apply { marginStart = dp(12) }
+                    }
+                    setPadding(0, if (nameAndDose === row) dp(2) else 0, 0, 0)
+                }
+            }
+            recurrenceSummary(plan)?.let { summary ->
+                text(row).apply {
+                    text = summary
+                    textSize = 14f
+                    setTextColor(ContextCompat.getColor(activity, R.color.group33_text_secondary))
+                    setPadding(0, dp(2), 0, 0)
+                }
             }
         }
         val (scheduled, other) = browser.items.partition { it.active && it.localTimes.isNotEmpty() }
@@ -680,9 +754,29 @@ internal class OnlineFeatureContent private constructor(
             .groupBy({ it.first }, { it.second })
             .toSortedMap()
             .forEach { (time, plans) ->
-                val card = planCard(data)
-                heading(card).text = time
-                plans.forEach { showPlan(card, it, time) }
+                val card = planCard(data, LinearLayout.HORIZONTAL).apply {
+                    gravity = Gravity.TOP
+                    isBaselineAligned = false
+                }
+                heading(card).apply {
+                    text = time
+                    textSize = 18f
+                    fontFeatureSettings = "'tnum' 1"
+                    setTextColor(ContextCompat.getColor(activity, R.color.group33_action))
+                    setPadding(dp(10), dp(4), dp(10), dp(4))
+                    background = GradientDrawable().apply {
+                        cornerRadius = dp(8).toFloat()
+                        setColor(ContextCompat.getColor(activity, R.color.group33_navigation_selected))
+                    }
+                }
+                val medicationColumn = LinearLayout(activity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    card.addView(this, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                        marginStart = dp(16)
+                        topMargin = dp(3)
+                    })
+                }
+                plans.forEach { showPlan(medicationColumn, it, time) }
             }
         if (other.isNotEmpty()) {
             val card = planCard(data)
@@ -726,10 +820,11 @@ internal class OnlineFeatureContent private constructor(
         fun install(activity: AppCompatActivity, host: FrameLayout, role: UserRole,
                     newPlanAction: View? = null,
                     onPendingPhotos: (Int) -> Unit = {},
+                    capturePlanPhoto: (CaregiverElderContext) -> Unit = {},
                     navigate: (CaregiverDestination) -> Unit = {}): OnlineFeatureContent? {
             val services = (activity.application as Group33Application).featureServices ?: return null
             return OnlineFeatureContent(activity, host, role, checkNotNull(featureModel(activity)), services,
-                newPlanAction, onPendingPhotos, navigate)
+                newPlanAction, onPendingPhotos, capturePlanPhoto, navigate)
         }
     }
 }

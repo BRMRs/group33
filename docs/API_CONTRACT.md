@@ -183,6 +183,8 @@ Paths below are relative to `/api/v1`. E means the authenticated Elder acting fo
 | `PUT /elders/{elderId}/reminder-capability` | Owning E only | `ReminderCapabilityReport` → `200 ReminderCapabilityReceipt` | Ack this report separately from latest capability; a delayed older report must not replace a newer observation |
 | `GET /elders/{elderId}/snapshot?fromDate=…&throughDate=…` | E or C | → `200 ElderSnapshot` | Complete bounded snapshot for explicit Room sync, including required retained plan revisions and service receipt time |
 
+The proposed caregiver upload extension reuses the multipart route and response above with an active care relationship. See [ADR-0014](adr/0014-caregiver-photo-upload.md) for the authorization and review boundary.
+
 ### Pairing and access errors
 
 Missing/expired Bearer credentials return `401`. Wrong-role operations on the caller's known resources return `403`. Requests for unrelated Elder/photo/plan/event resources use the same `404 RESOURCE_NOT_ACCESSIBLE` shape whether the resource exists or not. A participant's own invalid pairing flow may report `PAIRING_CODE_UNAVAILABLE`, `PAIRING_REQUEST_CLOSED` or `ELDER_ALREADY_PAIRED`, without disclosing unrelated Elder records.
