@@ -67,8 +67,8 @@ class PostgresPlanConfirmationTest {
     }
     private fun sql(text: String) = source.connection.use { c -> c.createStatement().use { it.execute(text) } }
     private fun installScheduleMigrations() {
-        sql(checkNotNull(javaClass.getResource("/db/migration/V11__plan_recurrence.sql")).readText())
-        sql(checkNotNull(javaClass.getResource("/db/migration/V12__plan_timed_doses.sql")).readText())
+        sql(checkNotNull(javaClass.getResource("/db/migration/V12__plan_recurrence.sql")).readText())
+        sql(checkNotNull(javaClass.getResource("/db/migration/V13__plan_timed_doses.sql")).readText())
     }
     private fun scalar(text: String) = source.connection.use { c -> c.createStatement().use { it.executeQuery(text).use { r -> check(r.next()); r.getString(1) } } }
     private fun counts() = listOf("medication", "reminder_plan", "reminder_plan_revision", "plan_confirmation_operation")

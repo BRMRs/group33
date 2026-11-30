@@ -14,6 +14,6 @@ The Elder client uses the nominal reminder time to choose the dose when building
 
 ## Rollout and verification
 
-Apply `V12__plan_timed_doses.sql` before starting the matching PostgreSQL runtime. Enable `PLAN_TIMED_DOSES_ENABLED` after both clients can read the new field. The default is disabled because older clients strictly decode plan responses. Existing plans and receipts without the field keep their original behavior.
+Apply `V13__plan_timed_doses.sql` after `V12__plan_recurrence.sql` before starting the matching PostgreSQL runtime. Enable `PLAN_TIMED_DOSES_ENABLED` after both clients can read the new field. The default is disabled because older clients strictly decode plan responses. Existing plans and receipts without the field keep their original behavior.
 
 Verify plan creation and retry, missing dose rejection, readback on both roles, old-client update rejection, and occurrence registration against old and new revisions. Run the PostgreSQL restart test and Android time and dose selection tests before a shared rollout.

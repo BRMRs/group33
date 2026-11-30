@@ -8,5 +8,6 @@
 8	V8__plan_mutation.sql	-1752780730
 9	V9__occurrence_registration.sql	1089233088
 10	V10__dose_action_groups.sql	621384662
-11	V11__plan_recurrence.sql	836980356
-12	V12__plan_timed_doses.sql	153655272
+11	V11__caregiver_follow_up.sql	-1677446782
+12	V12__plan_recurrence.sql	836980356
+13	V13__plan_timed_doses.sql	153655272
