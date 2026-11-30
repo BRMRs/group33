@@ -736,7 +736,25 @@ class ChainOnlineFlowTest {
                     }
                     delay(100)
                 }
-                click(activity, R.string.elder_action_remind_later)
+                val buttonDeadline = android.os.SystemClock.elapsedRealtime() + 20_000
+                while (true) {
+                    var ready = false
+                    var enabled = false
+                    instrumentation.runOnMainSync {
+                        val button = activity.findViewById<Button>(R.id.due_remind_later_button)
+                        ready = button != null && button.isShown
+                        enabled = button?.isEnabled == true
+                    }
+                    if (ready && enabled) break
+                    if (android.os.SystemClock.elapsedRealtime() >= buttonDeadline) {
+                        fail("Remind button not ready: shown=$ready enabled=$enabled " +
+                            "due=${app.elderDoses.state.value.due}")
+                    }
+                    delay(100)
+                }
+                instrumentation.runOnMainSync {
+                    activity.findViewById<Button>(R.id.due_remind_later_button).performClick()
+                }
                 var snooze: com.group33.medicationreminder.core.reminder.ReminderActionRow? = null
                 waitUntil {
                     snooze = runtime.pendingActions().firstOrNull {
