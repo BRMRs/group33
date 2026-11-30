@@ -840,6 +840,7 @@ class ChainOnlineFlowTest {
                     .put("helpLocalDate", b.getString("localNextDoseLocalDate"))
                     .put("helpLocalTime", b.getString("localNextDoseLocalTime"))
                     .put("helpPid", android.os.Process.myPid())
+                    .put("helpActionAt", helpAt)
                     .put("snoozedUntil", snoozedUntil))
             }
             "elder-live-help-restart" -> {
@@ -907,7 +908,7 @@ class ChainOnlineFlowTest {
                 }
                 val followUp = overview.value.followUps.single { it.actionId == helpActionId }
                 assertEquals(com.group33.shared.contract.CaregiverFollowUpState.NEEDS_CONTACT, followUp.state)
-                assertEquals(b.getLong("helpDoseAt"), followUp.occurredAtEpochMillis)
+                assertEquals(b.getLong("helpActionAt"), followUp.occurredAtEpochMillis)
                 println("Checking overview dose display")
                 fun hasAcceptedText(): Boolean {
                     var found = false
