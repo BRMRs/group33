@@ -33,6 +33,15 @@ List exact build, test, emulator, or server steps.
 
 Attach before/after screenshots or recordings for UI changes and note English, Chinese, TalkBack/font-scale checks where applicable. Write `Not applicable` for non-UI changes.
 
+## UI-only pull requests
+
+<!-- Complete only when this PR is labelled ui-only or the branch contains -ui-. -->
+
+- [ ] This PR does not change `server/`, `shared/`, migrations, Gradle/dependency files, the manifest, network transports or persistence.
+- [ ] Screenshots cover English and Simplified Chinese, 360dp and 320dp, and 200% font.
+- [ ] TalkBack labels and non-colour state cues are checked where applicable.
+- [ ] Any required functional change is linked as a separate, already-landed PR.
+
 ## Risk and rollback
 
 Describe failure risk, data compatibility, and rollback. Write `Not applicable` only when there is no persistent or deployed effect.

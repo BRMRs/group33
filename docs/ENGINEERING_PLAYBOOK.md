@@ -356,3 +356,7 @@ Issues are the durable record for task scope and blocking questions. PRs are the
 Any useful decision made in a meeting or private chat must be copied into the relevant durable record with the decision, reason, participants, and date. Until then, teammates may not be expected to know or follow it.
 
 If no existing rule applies, do not guess at a cross-module behavior. Create a decision question, tag the required owners, and continue only the unaffected work.
+
+## 19. UI overhaul baseline (temporary)
+
+The current UI overhaul uses [UI_OVERHAUL_BASELINE.md](UI_OVERHAUL_BASELINE.md). Merge the release/MedKin baseline and the structured plan/dose baseline first, then freeze functional changes. UI work branches from `main` as `feature/<issue>-ui-<screen>` and is labelled `ui-only`; UI PRs must not change `server/`, `shared/`, migrations, Gradle configuration, network transports or persistence. Use the [UI path guard](../scripts/check_ui_only_paths.py) result and the pull-request template as review aids, not as a substitute for review.
