@@ -340,7 +340,7 @@ def main():
             text=True,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
-            timeout=1200,
+            timeout=3600 if args.real_clock else 1200,
         )
         (output / "chain-run.log").write_text(run.stdout)
         if run.returncode:

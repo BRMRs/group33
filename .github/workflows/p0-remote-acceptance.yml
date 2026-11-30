@@ -23,6 +23,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         api: ['27', '35']
         locale: [en-US, zh-CN]
