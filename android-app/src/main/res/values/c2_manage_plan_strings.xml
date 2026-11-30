@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="c2_manage_plan_extra_times">
+        <item quantity="one">%d more reminder time</item>
+        <item quantity="other">%d more reminder times</item>
+    </plurals>
+    <string name="c2_manage_plan_edit">Edit plan</string>
+    <string name="c2_manage_plan_delete">Delete plan</string>
+    <string name="c2_manage_plan_delete_confirm">Delete this plan?</string>
+    <string name="c2_manage_plan_delete_hint">Future reminders from this plan will stop. Existing medication records will be kept.</string>
+    <string name="c2_manage_plan_deleted">Plan deleted</string>
+    <string name="c2_manage_plan_delete_error">Couldn’t delete the plan. Try again.</string>
+    <string name="c2_manage_plan_check_delete">Check deletion</string>
+    <string name="c2_manage_plan_conflict">This plan changed. Reopen it from the overview and try again.</string>
+    <string name="c2_manage_plan_open_photo">Enlarge photo of %1$s</string>
+    <string name="c2_manage_plan_close_photo">Close</string>
+    <string name="c2_manage_plan_edit_named">Edit plan for %1$s</string>
+    <string name="c2_manage_plan_delete_named">Delete plan for %1$s</string>
+    <string name="c2_manage_plan_open_ended">From %1$s</string>
+    <string name="c2_manage_plan_date_range">%1$s to %2$s</string>
+    <string name="c2_manage_plan_scheduled">Upcoming</string>
+    <string name="c2_manage_plan_expired">Ended</string>
+</resources>

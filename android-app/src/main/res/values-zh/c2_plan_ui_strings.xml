@@ -2,8 +2,14 @@
 <resources>
     <string name="c2_ui_new_plan">新建用药计划</string>
     <string name="c2_photo_add_title">添加药品照片</string>
-    <string name="c2_photo_capture_instruction">请使用清晰的药盒正面照片，下一步填写用药计划。</string>
+    <string name="c2_photo_camera">拍照</string>
+    <string name="c2_photo_gallery">图库</string>
+    <string name="c2_photo_retake">重拍</string>
     <string name="c2_photo_continue">使用照片并新建计划</string>
+    <string name="c2_photo_source_prompt">是否拍照新建用药计划？</string>
+    <string name="c2_photo_source_yes">是</string>
+    <string name="c2_photo_source_no">否</string>
+    <string name="c2_photo_source_gallery">从图库选择</string>
     <string name="c2_ui_empty_plan_title">暂无用药计划</string>
     <string name="c2_ui_empty_plan_hint">老人的用药计划会显示在这里</string>
     <string name="c2_ui_shared_data_load_failed">暂时无法更新共享的用药计划和照片。</string>

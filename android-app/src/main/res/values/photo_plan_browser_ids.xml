@@ -2,4 +2,9 @@
     <item name="photo_browser_status" type="id" />
     <item name="plan_browser_status" type="id" />
     <item name="plan_preview_status" type="id" />
+    <item name="c2_managed_medication" type="id" />
+    <item name="c2_managed_medication_title" type="id" />
+    <item name="c2_managed_plan_edit" type="id" />
+    <item name="c2_managed_plan_delete" type="id" />
+    <item name="c2_managed_plan_large_photo" type="id" />
 </resources>

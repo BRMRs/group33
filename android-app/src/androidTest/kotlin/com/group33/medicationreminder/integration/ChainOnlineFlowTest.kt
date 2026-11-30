@@ -1,13 +1,22 @@
 package com.group33.medicationreminder.integration
 
 import android.app.Activity
+import android.app.Instrumentation
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.view.View
 import android.view.ViewGroup
 import android.widget.*
 import androidx.core.content.FileProvider
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.ViewActions
+import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.RootMatchers.isDialog
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.withId
+import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.group33.medicationreminder.BuildConfig
@@ -262,6 +271,12 @@ class ChainOnlineFlowTest {
                 assertEquals(b.getString("elderId"), active.context.elderId)
                 val ownPhoto = phase == "caregiver-capture-plan-ui"
                 if (ownPhoto) {
+                    val source = File(app.cacheDir, "elder-camera/caregiver-fictional.png").apply { parentFile!!.mkdirs() }
+                    val image = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.CYAN) }
+                    source.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    image.recycle()
+                    val hash = MessageDigest.getInstance("SHA-256").digest(source.readBytes()).joinToString("") { "%02x".format(it) }
+                    val uri = FileProvider.getUriForFile(app, "${app.packageName}.elderphotos", source)
                     waitUntil {
                         var clicked = false
                         instrumentation.runOnMainSync {
@@ -270,18 +285,23 @@ class ChainOnlineFlowTest {
                         }
                         clicked
                     }
+                    val picker = instrumentation.addMonitor(IntentFilter(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        addDataType("*/*")
+                    }, Instrumentation.ActivityResult(Activity.RESULT_OK,
+                        Intent().setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)), true)
+                    try {
+                        onView(withText(R.string.c2_photo_source_gallery)).inRoot(isDialog()).perform(ViewActions.click())
+                        assertTrue(instrumentation.checkMonitorHit(picker, 1))
+                    } finally {
+                        instrumentation.removeMonitor(picker)
+                    }
                     val camera = foreground(ElderPhotoActivity::class.java) as ElderPhotoActivity
-                    val source = File(app.cacheDir, "elder-camera/caregiver-fictional.png").apply { parentFile!!.mkdirs() }
-                    val image = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.CYAN) }
-                    source.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                    image.recycle()
-                    val hash = MessageDigest.getInstance("SHA-256").digest(source.readBytes()).joinToString("") { "%02x".format(it) }
-                    val uri = FileProvider.getUriForFile(app, "${app.packageName}.elderphotos", source)
-                    val photoModel = ViewModelProvider(camera)[ElderPhotoSubmitViewModel::class.java]
+                    lateinit var photoModel: ElderPhotoSubmitViewModel
                     instrumentation.runOnMainSync {
+                        photoModel = ViewModelProvider(camera)[ElderPhotoSubmitViewModel::class.java]
                         assertTrue(camera.findViewById<View>(R.id.photo_camera).isShown)
                         assertTrue(camera.findViewById<View>(R.id.photo_choose).isShown)
-                        photoModel.select(uri.toString())
                     }
                     withTimeout(10_000) { photoModel.state.first { it.stage == PhotoStage.PREVIEW } }
                     click(camera, R.string.c2_photo_continue)
@@ -412,13 +432,23 @@ class ChainOnlineFlowTest {
                 instrumentation.runOnMainSync {
                     assertTrue(activity.findViewById<View>(R.id.caregiver_new_plan).performClick())
                 }
-                click(foreground(ElderPhotoActivity::class.java), R.string.c2_ui_all_photos)
-                waitUntil { host!!.state.value.viewed?.metadata?.id == b.getString("photoId") }
+                onView(withText(R.string.c2_photo_source_prompt)).inRoot(isDialog()).check(matches(isDisplayed()))
+                onView(withText(R.string.c2_photo_source_no)).inRoot(isDialog()).perform(ViewActions.click())
+                waitUntil {
+                    var readyPhoto = false
+                    instrumentation.runOnMainSync {
+                        val photo = activity.findViewById<ImageView>(R.id.c2_managed_plan_photo)
+                        readyPhoto = photo?.isClickable == true && photo.drawable is android.graphics.drawable.BitmapDrawable
+                    }
+                    readyPhoto
+                }
                 instrumentation.runOnMainSync {
-                    assertTrue(descendants(activity.window.decorView).filterIsInstance<ImageView>().any { it.isShown && it.drawable != null })
+                    assertTrue(activity.findViewById<View>(R.id.c2_managed_plan_photo).performClick())
                     assertTrue(descendants(activity.window.decorView).filterIsInstance<PlanEditorView>().none { it.isShown })
                 }
                 screenshot(activity, "caregiver-photo")
+                onView(withId(R.id.c2_managed_plan_large_photo)).inRoot(isDialog()).check(matches(isDisplayed()))
+                onView(withText(R.string.c2_manage_plan_close_photo)).inRoot(isDialog()).perform(ViewActions.click())
             }
             "caregiver-navigation" -> {
                 val b = read(); ready()

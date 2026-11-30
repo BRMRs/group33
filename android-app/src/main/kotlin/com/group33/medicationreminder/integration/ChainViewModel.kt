@@ -405,13 +405,15 @@ internal class ChainViewModel(private val services: ChainServices,
 }
 
 /** Bounded private-byte decoding stays separate from the original feature's retrieval state. */
-private suspend fun decodePhotoContent(content: PhotoContent): Bitmap = withContext(Dispatchers.IO) {
+private suspend fun decodePhotoContent(content: PhotoContent): Bitmap = decodePhotoContent(content, 1280)
+
+internal suspend fun decodePhotoContent(content: PhotoContent, maxEdge: Int): Bitmap = withContext(Dispatchers.IO) {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     content.openStream().use { BitmapFactory.decodeStream(it, null, bounds) }
     require(bounds.outWidth > 0 && bounds.outHeight > 0)
     val options = BitmapFactory.Options().apply {
         inSampleSize = 1
-        while (bounds.outWidth / inSampleSize > 1280 || bounds.outHeight / inSampleSize > 1280) inSampleSize *= 2
+        while (bounds.outWidth / inSampleSize > maxEdge || bounds.outHeight / inSampleSize > maxEdge) inSampleSize *= 2
     }
     content.openStream().use { BitmapFactory.decodeStream(it, null, options) } ?: error("Invalid photo")
 }

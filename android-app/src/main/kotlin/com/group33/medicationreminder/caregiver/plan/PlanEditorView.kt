@@ -438,6 +438,8 @@ class PlanEditorView @JvmOverloads constructor(
     private var caregiverZone: String? = null
     private var elderZone: String? = null
     private var executionZone = ""
+    private var existingInput: PlanFormInput? = null
+    private var useDoseText = false
     private var rejectionReviewed = false
     private var updating = false
     private var generation = 0
@@ -558,8 +560,10 @@ class PlanEditorView @JvmOverloads constructor(
             unitParent.addView(unitButton, LinearLayout.LayoutParams(-2, -2))
         }
         separateUnitRow.isVisible = different
+        if (useDoseText) separateUnitRow.isVisible = false
         doseRow.isVisible = !different
-        val currentUnit = context.getString(unitLabel(doseUnit))
+        unitButton.isVisible = !useDoseText
+        val currentUnit = context.getString(doseUnit.labelResource())
         unitButton.text = if (different) currentUnit else context.getString(R.string.c2_editor_unit_current, currentUnit)
         unitButton.contentDescription = context.getString(R.string.c2_editor_select_unit, currentUnit)
         unitButton.isEnabled = pills.isEnabled
@@ -576,20 +580,12 @@ class PlanEditorView @JvmOverloads constructor(
         }
     }
 
-    private fun unitLabel(unit: PlanDoseUnit) = when (unit) {
-        PlanDoseUnit.PILL -> R.string.c2_editor_unit_pill
-        PlanDoseUnit.TABLET -> R.string.c2_editor_unit_tablet
-        PlanDoseUnit.GRAM -> R.string.c2_editor_unit_gram
-        PlanDoseUnit.MILLIGRAM -> R.string.c2_editor_unit_mg
-        PlanDoseUnit.MILLILITER -> R.string.c2_editor_unit_ml
-    }
-
     private fun openUnitMenu() {
         if (!pills.isEnabled || form == null) return
         val token = generation
         val popup = PopupMenu(context, unitButton, Gravity.END)
         PlanDoseUnit.entries.forEach { unit ->
-            popup.menu.add(0, unit.ordinal, unit.ordinal, unitLabel(unit))
+            popup.menu.add(0, unit.ordinal, unit.ordinal, unit.labelResource())
         }
         popup.menu.setGroupCheckable(0, true, true)
         popup.menu.findItem(doseUnit.ordinal).isChecked = true
@@ -999,7 +995,7 @@ class PlanEditorView @JvmOverloads constructor(
             tile.addView(this, LinearLayout.LayoutParams(-2, -2))
         }
         val amount = EditText(context).apply {
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            inputType = if (useDoseText) InputType.TYPE_CLASS_TEXT else InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
             setSingleLine(true)
             gravity = Gravity.CENTER
             setTextSize(16f)
@@ -1010,11 +1006,12 @@ class PlanEditorView @JvmOverloads constructor(
             isEnabled = times.isEnabled
         }
         fun updateBackground() {
-            val entered = (parseDoseAmount(amount.text.toString())?.signum() ?: 0) > 0
+            val entered = if (useDoseText) amount.text.isNotBlank() else (parseDoseAmount(amount.text.toString())?.signum() ?: 0) > 0
             val fill = if (entered) R.color.group33_background else R.color.group33_required_field_background
             tile.background = surface(color(fill), color(R.color.group33_outline_subtle))
         }
-        listOf(-1, 1).forEach { change ->
+        if (useDoseText) controls.addView(amount, LinearLayout.LayoutParams(dp(128), -2))
+        else listOf(-1, 1).forEach { change ->
             controls.addView(Button(context, null, android.R.attr.borderlessButtonStyle).apply {
                 text = if (change < 0) "−" else "+"
                 textSize = 20f
@@ -1123,9 +1120,15 @@ class PlanEditorView @JvmOverloads constructor(
     fun bind(owner: LifecycleOwner, elderName: String, metadata: MedicationPhotoView?, decodedPhoto: Bitmap?,
              caregiverTimeZone: String?, elderTimeZone: String?,
              formModel: PlanFormViewModel, saveModel: PlanSaveViewModel, planTimeZone: String? = null,
+             storedInput: PlanFormInput? = null,
              onSaved: () -> Unit = {}) {
         clear()
         val boundGeneration = generation
+        existingInput = storedInput
+        useDoseText = storedInput != null && storedInput.dose == null
+        heading.setText(if (storedInput == null) R.string.c2_editor_heading else R.string.c2_manage_plan_edit)
+        photoConfirmation.isVisible = storedInput == null
+        pills.inputType = if (useDoseText) InputType.TYPE_CLASS_TEXT else InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
         form = formModel; save = saveModel
         caregiverZone = caregiverTimeZone; elderZone = elderTimeZone
         elder.text = context.getString(R.string.c2_editor_for_elder, elderName)
@@ -1142,11 +1145,13 @@ class PlanEditorView @JvmOverloads constructor(
         name.setText(initial.displayName)
         days.setText(initial.dose?.days ?: courseDays(parsePlanDate(initial.startDate), parsePlanDate(initial.endDate)))
         dailyDoses.setText(initial.dose?.dailyDoses ?: initial.localTimes.size.takeIf { it > 0 }?.toString().orEmpty())
-        pills.setText(initial.dose?.pillsPerDose.orEmpty())
+        pills.setText(if (useDoseText && initial.dosageByTime == null) initial.dosageText else initial.dose?.pillsPerDose.orEmpty())
         doseUnit = initial.dose?.unit ?: PlanDoseUnit.PILL
         perTimeAmounts = initial.dose?.perTimeAmounts?.let { amounts ->
             initial.localTimes.mapIndexed { index, _ -> amounts.getOrNull(index).orEmpty() }.toMutableList()
         }
+        if (useDoseText && initial.dosageByTime != null)
+            perTimeAmounts = initial.localTimes.map { initial.dosageByTime[it].orEmpty() }.toMutableList()
         instructions.setText(initial.instructions); times.setText(initial.localTimes.joinToString("\n"))
         start.setText(initial.startDate); end.setText(initial.endDate)
         executionZone = planTimeZone ?: initial.executionTimeZoneId.ifBlank {
@@ -1185,7 +1190,7 @@ class PlanEditorView @JvmOverloads constructor(
                         }
                         return@setOnClickListener
                     }
-                    if (!viewed.isChecked || !photo.isShown || photoMetadata == null) {
+                    if (storedInput == null && (!viewed.isChecked || !photo.isShown || photoMetadata == null)) {
                         status.isVisible = true
                         status.setText(R.string.c2_plan_photo_required); return@setOnClickListener
                     }
@@ -1237,6 +1242,8 @@ class PlanEditorView @JvmOverloads constructor(
         binding?.cancel(); binding = null
         operation?.cancel(); operation = null
         photoMetadata = null; caregiverZone = null; elderZone = null
+        existingInput = null
+        useDoseText = false
         executionZone = ""
         doseUnit = PlanDoseUnit.PILL
         perTimeAmounts = null
@@ -1261,18 +1268,35 @@ class PlanEditorView @JvmOverloads constructor(
 
     private fun input(): PlanFormInput {
         val localTimes = times.text.toString().split('\n').filter { it.isNotEmpty() }
+        val original = existingInput
+        if (useDoseText) {
+            val timed = perTimeAmounts?.let { amounts -> localTimes.zip(amounts).toMap() }
+            val dosage = if (timed == null) pills.text.toString() else original?.dosageText
+                ?.takeIf { original.dosageByTime != null } ?: context.getString(R.string.c2_editor_timed_dose_summary)
+            return PlanFormInput(name.text.toString(), dosage, instructions.text.toString(), localTimes,
+                start.text.toString(), end.text.toString(), executionZone, cycle = cycle,
+                selectedWeekdays = selectedWeekdays, dosageByTime = timed)
+        }
         val dose = PlanDoseInput(days.text.toString(), dailyDoses.text.toString(), pills.text.toString(),
             doseUnit, perTimeAmounts?.toList())
         fun dosage(amount: String): String = if (dose.unit == PlanDoseUnit.PILL)
             context.getString(R.string.c2_editor_dosage_per_dose, amount)
-        else context.getString(R.string.c2_editor_dose_with_unit, amount, context.getString(unitLabel(dose.unit)))
+        else context.getString(R.string.c2_editor_dose_with_unit, amount, context.getString(dose.unit.labelResource()))
+        val originalDose = original?.dose?.takeIf { it.unit == dose.unit }
+        val originalTimedAmounts = originalDose?.perTimeAmounts?.let { original.localTimes.zip(it).toMap() }
         val timedDosage = dose.perTimeAmounts?.let { amounts ->
             localTimes.zip(amounts).mapNotNull { (time, amount) ->
-                positiveDoseAmount(amount)?.let { time to dosage(it) }
+                positiveDoseAmount(amount)?.let { normalized ->
+                    val previous = original?.dosageByTime?.get(time)?.takeIf { originalTimedAmounts?.get(time) == normalized }
+                    time to (previous ?: dosage(normalized))
+                }
             }.toMap()
         }
-        val dosageText = if (timedDosage != null) context.getString(R.string.c2_editor_timed_dose_summary)
-            else dose.pillAmount()?.let(::dosage).orEmpty()
+        val dosageText = if (timedDosage != null) {
+            original?.dosageText?.takeIf { original.dosageByTime != null } ?: context.getString(R.string.c2_editor_timed_dose_summary)
+        } else dose.pillAmount()?.let { normalized ->
+            original?.dosageText?.takeIf { originalDose?.pillAmount() == normalized } ?: dosage(normalized)
+        }.orEmpty()
         return PlanFormInput(name.text.toString(), dosageText, instructions.text.toString(),
             localTimes, start.text.toString(), end.text.toString(),
             executionZone, dose, cycle, selectedWeekdays, timedDosage)
@@ -1302,6 +1326,9 @@ class PlanEditorView @JvmOverloads constructor(
             PlanSaveInputError.INVALID_FIELDS -> R.string.c2_plan_required_error
         }))
         val remoteFields = (state.error as? RepositoryError.Remote)?.error?.fieldErrors.orEmpty()
+        if ((state.error as? RepositoryError.Remote)?.error?.code == "PLAN_VERSION_CONFLICT") {
+            status.append("\n" + context.getString(R.string.c2_manage_plan_conflict))
+        }
         if (remoteFields.any { it.field == "plan.recurrence" && it.code == "RECURRENCE_UNAVAILABLE" }) {
             status.append("\n" + context.getString(R.string.c2_period_recurrence_unavailable))
         }

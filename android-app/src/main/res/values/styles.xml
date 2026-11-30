@@ -28,4 +28,18 @@
     <style name="Widget.Group33.LanguageAction" parent="Widget.Material3.Button.TextButton">
         <item name="android:textColor">@color/group33_action</item>
     </style>
+    <style name="Widget.Group33.PhotoSourceAction" parent="Widget.Material3.Button.TonalButton">
+        <item name="android:minHeight">56dp</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">@color/group33_action</item>
+        <item name="android:textSize">14sp</item>
+        <item name="backgroundTint">@color/group33_navigation_selected</item>
+        <item name="cornerRadius">16dp</item>
+        <item name="iconGravity">textTop</item>
+        <item name="iconPadding">5dp</item>
+        <item name="iconSize">22dp</item>
+        <item name="iconTint">@color/group33_action</item>
+    </style>
 </resources>

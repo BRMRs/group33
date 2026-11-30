@@ -2,6 +2,7 @@ package com.group33.medicationreminder.integration
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
+import com.group33.medicationreminder.caregiver.plan.ManagedPlan
 import com.group33.medicationreminder.core.data.contract.CaregiverElderContext
 
 internal enum class CaregiverPhotoInbox { PENDING, ALL }
@@ -12,6 +13,8 @@ internal class CaregiverEditorModels : ViewModel() {
     private var context: CaregiverElderContext? = null
     var photoInbox: CaregiverPhotoInbox? = null
         private set
+    var planToEdit: ManagedPlan? = null
+    var deletingPlanId: String? = null
 
     fun openPhotoInbox(mode: CaregiverPhotoInbox?) { photoInbox = mode }
 
@@ -23,6 +26,8 @@ internal class CaregiverEditorModels : ViewModel() {
         val changed = if (next == null) context != null else context?.isCurrentFor(next) != true
         if (changed) {
             photoInbox = null
+            planToEdit = null
+            deletingPlanId = null
             clearEditors()
         }
         context = next

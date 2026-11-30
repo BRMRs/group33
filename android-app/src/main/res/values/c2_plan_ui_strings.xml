@@ -2,8 +2,14 @@
 <resources>
     <string name="c2_ui_new_plan">New medication plan</string>
     <string name="c2_photo_add_title">Add a medication photo</string>
-    <string name="c2_photo_capture_instruction">Use a clear photo of the front of the medicine box. You’ll enter the medication details in the next step.</string>
+    <string name="c2_photo_camera">Camera</string>
+    <string name="c2_photo_gallery">Gallery</string>
+    <string name="c2_photo_retake">Retake</string>
     <string name="c2_photo_continue">Use photo and create plan</string>
+    <string name="c2_photo_source_prompt">Take a photo to create a medication plan?</string>
+    <string name="c2_photo_source_yes">Yes</string>
+    <string name="c2_photo_source_no">No</string>
+    <string name="c2_photo_source_gallery">Choose from gallery</string>
     <string name="c2_ui_empty_plan_title">No medication plans yet</string>
     <string name="c2_ui_empty_plan_hint">The Elder’s medication plans will appear here</string>
     <string name="c2_ui_shared_data_load_failed">Could not refresh shared medication plans and photos.</string>

@@ -96,7 +96,9 @@ class CaregiverHomeActivity : AppCompatActivity() {
         if (!localDemo) content = OnlineFeatureContent.install(
             this, binding.featureContent, UserRole.CAREGIVER, newPlanAction = binding.caregiverNewPlan,
             onPendingPhotos = ::showPendingPhotoBadge,
-            capturePlanPhoto = { target -> capturePlanPhoto.launch(CaregiverPhotoTarget.intent(this, target)) },
+            capturePlanPhoto = { target, source ->
+                capturePlanPhoto.launch(CaregiverPhotoTarget.intent(this, target, source))
+            },
         ) { target ->
             binding.bottomNavigation.selectedItemId = when (target) {
                 CaregiverDestination.PLANS -> R.id.nav_plans
