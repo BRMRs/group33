@@ -80,12 +80,19 @@ internal class CaregiverDosePanel(
         val rows = if (showHistory) historical.events else cache?.value?.events.orEmpty()
         val accepted = confirmedTakenRecords(rows)
         val authorized = state.access == AccessState.AUTHORIZED && cache?.access == AccessState.AUTHORIZED
+        val followUps = cache?.value?.followUps.orEmpty()
+        val hasLocalData = cache?.hasLocalData == true || followUps.isNotEmpty()
         result.text = when {
-            !authorized || cache?.hasLocalData != true -> activity.getString(
+            !authorized || !hasLocalData -> activity.getString(
                 if (state.isRefreshing || state.isLoading) R.string.dose_records_loading else R.string.dose_records_unavailable)
             accepted.isEmpty() -> activity.getString(R.string.dose_records_empty)
             showHistory -> accepted.joinToString("\n\n", transform = ::formatTaken)
             else -> formatTaken(accepted.first())
+        }
+        // Help is a caregiver work item, never a completed dose outcome. Keep the accepted Taken
+        // history visible and add the pending-contact line on the overview.
+        if (authorized && !showHistory && followUps.isNotEmpty()) {
+            result.append("\n" + activity.getString(R.string.c3_needs_contact))
         }
         if (authorized && state.isStale) {
             result.append("\n" + activity.getString(R.string.chain_stale))
