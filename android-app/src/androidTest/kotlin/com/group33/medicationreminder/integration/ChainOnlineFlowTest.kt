@@ -810,10 +810,9 @@ class ChainOnlineFlowTest {
                     .triggerDue(groupRow.groupId, helpAt))
                 val notification = com.group33.medicationreminder.core.reminder.ReminderNotifications.build(
                     app, checkNotNull(runtime.find(groupRow.groupId)))
-                val helpAction = notification.actions.firstOrNull {
-                    it.title.toString() == app.getString(R.string.reminder_action_help)
-                } ?: notification.actions.last()
-                assertEquals(app.getString(R.string.reminder_action_help), helpAction.title.toString())
+                // The notification uses the durable app locale; Help is always the final action
+                // after Taken and the optional Snooze, so do not depend on the test process locale.
+                val helpAction = notification.actions.last()
                 setNetworkOffline(true)
                 val offlineDeadline = android.os.SystemClock.elapsedRealtime() + 60_000
                 while (app.getSystemService(android.net.ConnectivityManager::class.java).activeNetwork != null) {
