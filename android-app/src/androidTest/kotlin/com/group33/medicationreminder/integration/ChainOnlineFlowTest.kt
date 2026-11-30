@@ -765,24 +765,19 @@ class ChainOnlineFlowTest {
                 instrumentation.runOnMainSync {
                     activity.findViewById<Button>(R.id.due_remind_later_button).performClick()
                 }
-                val elderId = b.getString("elderId")
-                val nextDate = b.getString("localNextDoseLocalDate")
-                val nextTime = b.getString("localNextDoseLocalTime")
-                val snoozeRange = LocalDateRange(nextDate, nextDate)
-                val snoozeDeadline = android.os.SystemClock.elapsedRealtime() + 20_000
-                while (true) {
-                    success(repository.refresh(elderId, snoozeRange))
-                    val snoozed = repository.observeEvents(elderId, snoozeRange).first().value.singleOrNull {
-                        it.occurrence.localDate == nextDate && it.occurrence.localTime == nextTime
+                var snoozeAction: com.group33.medicationreminder.core.reminder.ReminderActionRow? = null
+                waitUntil {
+                    snoozeAction = runtime.actionsForGroup(snoozeGroup.groupId).firstOrNull {
+                        it.kind == com.group33.medicationreminder.core.reminder.ReminderActionKind.SNOOZE.name
                     }
-                    if (snoozed?.lastAcceptedStatus == com.group33.shared.model.DoseStatus.SNOOZED) break
-                    if (android.os.SystemClock.elapsedRealtime() >= snoozeDeadline) {
-                        fail("Server did not accept Snooze: event=${snoozed?.lastAcceptedStatus} " +
-                            "state=${app.elderDoses.state.value}")
-                    }
-                    delay(200)
+                    snoozeAction != null
                 }
-                val snoozedUntil = nextAt + 600_001L
+                val snoozeRecord = checkNotNull(snoozeAction)
+                waitUntil {
+                    runtime.action(snoozeRecord.actionId)?.dispatchState ==
+                        com.group33.medicationreminder.core.reminder.ReminderDispatchState.ACKNOWLEDGED.name
+                }
+                val snoozedUntil = snoozeRecord.recordedAtEpochMillis + 600_000L
                 val helpAt = snoozedUntil + 1
                 app.elderDoses.setClockForTest(java.time.Clock.fixed(
                     java.time.Instant.ofEpochMilli(helpAt), java.time.ZoneOffset.UTC))

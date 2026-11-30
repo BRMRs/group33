@@ -219,6 +219,8 @@ internal interface ReminderDao {
     @Query("SELECT * FROM reminder_alarm_events WHERE dispatchState IN ('PENDING','DISPATCHING') ORDER BY firedAtEpochMillis")
     suspend fun pendingAlarmEvents(): List<ReminderAlarmEventRow>
     @Query("SELECT * FROM reminder_actions WHERE actionId = :actionId") suspend fun action(actionId: String): ReminderActionRow?
+    @Query("SELECT * FROM reminder_actions WHERE groupId = :groupId ORDER BY recordedAtEpochMillis DESC")
+    suspend fun actionsForGroup(groupId: String): List<ReminderActionRow>
     @Query("SELECT * FROM reminder_actions WHERE dispatchState IN ('PENDING','DISPATCHING') ORDER BY recordedAtEpochMillis")
     suspend fun pendingActions(): List<ReminderActionRow>
 
