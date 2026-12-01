@@ -10,6 +10,7 @@ import com.group33.shared.contract.MedicationText
 import com.group33.shared.contract.MedicationView
 import com.group33.shared.contract.OccurrenceKey
 import com.group33.shared.contract.ReminderPlanView
+import com.group33.shared.contract.includes
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -79,7 +80,7 @@ internal fun nextElderOccurrences(
         val firstDay = now.atZone(zone).toLocalDate().minusDays(1)
         val lastDay = horizon.atZone(zone).toLocalDate()
         generateSequence(firstDay) { it.plusDays(1) }.takeWhile { it <= lastDay }
-            .filter { it >= start && (end == null || it <= end) }
+            .filter { (end == null || it <= end) && plan.recurrence.includes(start, it) }
             .flatMap { day ->
                 plan.localTimes.asSequence().mapNotNull { nominal ->
                     // java.time shifts gaps forward by the gap and selects the earlier offset in a fold.
@@ -89,8 +90,9 @@ internal fun nextElderOccurrences(
                         planned.toEpochMilli() < maxOf(plan.effectiveFromEpochMillis, plan.confirmedAtEpochMillis)) {
                         return@mapNotNull null
                     }
+                    val dosage = plan.dosageByTime?.let { it[nominal] ?: return@mapNotNull null } ?: medication.dosageText
                     LocalElderOccurrence(OccurrenceKey(plan.id, day.toString(), nominal), plan.revision,
-                        MedicationText(medication.displayName, medication.dosageText, medication.instructions),
+                        MedicationText(medication.displayName, dosage, medication.instructions),
                         planned.toEpochMilli(), zone.id, resolved.offset.totalSeconds, now.toEpochMilli(), snapshotAt)
                 }
             }.toList()

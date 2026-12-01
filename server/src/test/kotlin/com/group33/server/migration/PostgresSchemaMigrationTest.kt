@@ -2,6 +2,7 @@ package com.group33.server.migration
 
 import com.group33.server.auth.PostgresAnonymousIdentityStore
 import com.group33.server.config.PersistenceRuntimeConfiguration
+import com.group33.server.config.RuntimeSchemaHistory
 import com.group33.server.pairing.*
 import com.group33.server.pairing.PostgresPairingCodeStoreTest.Companion.dataSource
 import com.group33.server.pairing.PostgresPairingCodeStoreTest.Companion.required
@@ -26,15 +27,16 @@ import java.util.concurrent.TimeUnit
 @Tag("postgres")
 class PostgresSchemaMigrationTest {
     private val schema = "s2_migration_it_" + UUID.randomUUID().toString().replace("-", "")
+    private val releaseVersion = SchemaMigrations.VERSION.toInt()
     @TempDir lateinit var directory: Path
     private fun execute(sql: String) = dataSource(schema).connection.use { c -> c.createStatement().use { it.execute(sql) } }
     private fun scalar(sql: String): String? = dataSource(schema).connection.use { c ->
         c.createStatement().use { s -> s.executeQuery(sql).use { r -> check(r.next()); r.getString(1) } }
     }
     private fun runner() = SchemaMigrations(dataSource(schema), schema)
-    private fun initialFive() = Flyway.configure().dataSource(dataSource(schema)).defaultSchema(schema).schemas(schema)
+    private fun migrateThrough(version: String) = Flyway.configure().dataSource(dataSource(schema)).defaultSchema(schema).schemas(schema)
         .createSchemas(false).table("group33_schema_history").locations("classpath:db/migration")
-        .target("5").baselineOnMigrate(false).cleanDisabled(true).group(true).loggers(*emptyArray<String>()).load().migrate()
+        .target(version).baselineOnMigrate(false).cleanDisabled(true).group(true).loggers(*emptyArray<String>()).load().migrate()
     private fun history() = scalar("SELECT string_agg(version, ',' ORDER BY installed_rank) FROM group33_schema_history")
     private fun cipher() = PairingReceiptCipher(Files.readAllBytes(Path.of(required("S2_PG_RECEIPT_KEY_FILE"))))
     private fun seedReceipt(): Pair<com.group33.server.auth.AnonymousUser, Pair<UUID, com.group33.shared.contract.PairingCodeView>> {
@@ -52,13 +54,28 @@ class PostgresSchemaMigrationTest {
     }
 
     @Test fun `fresh schema is ordered complete repeatable and read only validation changes no history`() {
-        assertEquals(10, runner().migrate())
-        assertEquals("1,2,3,4,5,6,7,8,9,10", history())
+        assertEquals(releaseVersion, runner().migrate())
+        assertEquals((1..releaseVersion).joinToString(","), history())
         val before = scalar("SELECT string_agg(xmin::text, ',' ORDER BY installed_rank) FROM group33_schema_history")
         assertEquals(0, runner().migrate())
         SchemaMigrations(dataSource(schema).apply { options = "-c default_transaction_read_only=on" }, schema).validate()
         assertEquals(before, scalar("SELECT string_agg(xmin::text, ',' ORDER BY installed_rank) FROM group33_schema_history"))
         assertEquals("registered_occurrence", scalar("SELECT 'registered_occurrence'::regclass::text"))
+    }
+
+    @Test fun `release upgrades the main Help schema without changing its applied history`() {
+        val mainVersion = 11
+        migrateThrough(mainVersion.toString())
+        val helpHistory = "SELECT script || ':' || checksum::text || ':' || xmin::text FROM group33_schema_history WHERE version='11'"
+        val before = checkNotNull(scalar(helpHistory))
+        assertTrue(before.startsWith("V11__caregiver_follow_up.sql:"))
+
+        assertEquals(releaseVersion - mainVersion, runner().migrate())
+        assertEquals(before, scalar(helpHistory))
+        assertEquals("V12__plan_recurrence.sql,V13__plan_timed_doses.sql",
+            scalar("SELECT string_agg(script, ',' ORDER BY installed_rank) FROM group33_schema_history WHERE version IN ('12','13')"))
+        assertEquals("caregiver_follow_up", scalar("SELECT 'caregiver_follow_up'::regclass::text"))
+        RuntimeSchemaHistory.validate(dataSource(schema).apply { options = "-c default_transaction_read_only=on" }, schema)
     }
 
     @Test fun `validation of empty schema does not install any table`() {
@@ -88,10 +105,10 @@ class PostgresSchemaMigrationTest {
     }
 
     @Test fun `upgrade preserves actual identity encrypted original code and later registration runtime`() {
-        initialFive()
+        migrateThrough("5")
         val (actor, request) = seedReceipt()
         val ciphertext = scalar("SELECT encode(receipt_cipher,'hex') FROM pairing_issue_operation")
-        assertEquals(5, runner().migrate())
+        assertEquals(releaseVersion - 5, runner().migrate())
         val retainedActor = PostgresAnonymousIdentityStore(dataSource(schema)).findById(actor.id)
         assertEquals(actor, retainedActor)
         val replay = PairingCodeIssuanceService(PostgresPairingCodeStore(dataSource(schema), cipher()), Clock.systemUTC(), PairingCodeGenerator { error("Original receipt must replay") }).issue(actor, request.first)
@@ -110,7 +127,7 @@ class PostgresSchemaMigrationTest {
     }
 
     @Test fun `actual late history SQL failure rolls back all pending DDL and original data survives retry`() {
-        initialFive()
+        migrateThrough("5")
         val (actor, _) = seedReceipt()
         execute("ALTER TABLE group33_schema_history ADD CONSTRAINT migration_failure_fixture CHECK (version <> '10')")
         val failure = assertThrows(IllegalStateException::class.java) { runner().migrate() }
@@ -121,7 +138,7 @@ class PostgresSchemaMigrationTest {
         assertNull(scalar("SELECT to_regclass('$schema.registered_occurrence')::text"))
         assertEquals(actor, PostgresAnonymousIdentityStore(dataSource(schema)).findById(actor.id))
         execute("ALTER TABLE group33_schema_history DROP CONSTRAINT migration_failure_fixture")
-        assertEquals(5, runner().migrate())
+        assertEquals(releaseVersion - 5, runner().migrate())
         runner().validate()
         assertEquals("1", scalar("SELECT count(*) FROM pairing_issue_operation"))
     }
@@ -131,15 +148,16 @@ class PostgresSchemaMigrationTest {
         execute("UPDATE group33_schema_history SET checksum=checksum+1 WHERE version='3'")
         assertThrows(IllegalStateException::class.java) { runner().migrate() }
         assertThrows(IllegalStateException::class.java) { runner().validate() }
-        assertEquals("10", scalar("SELECT count(*) FROM group33_schema_history"))
+        assertEquals(releaseVersion.toString(), scalar("SELECT count(*) FROM group33_schema_history"))
     }
 
     @Test fun `future release history fails instead of running an older administrative release`() {
         runner().migrate()
-        execute("INSERT INTO group33_schema_history VALUES (11,'11','future fixture','SQL','V11__future_fixture.sql',1,current_user,current_timestamp,0,true)")
+        val future = releaseVersion + 1
+        execute("INSERT INTO group33_schema_history VALUES ($future,'$future','future fixture','SQL','V${future}__future_fixture.sql',1,current_user,current_timestamp,0,true)")
         assertThrows(IllegalStateException::class.java) { runner().migrate() }
         assertThrows(IllegalStateException::class.java) { runner().validate() }
-        assertEquals("11", scalar("SELECT count(*) FROM group33_schema_history"))
+        assertEquals(future.toString(), scalar("SELECT count(*) FROM group33_schema_history"))
     }
 
     @Test fun `deleted applied history entry fails rather than replaying an old migration`() {
@@ -147,7 +165,7 @@ class PostgresSchemaMigrationTest {
         execute("DELETE FROM group33_schema_history WHERE version='4'")
         assertThrows(IllegalStateException::class.java) { runner().migrate() }
         assertThrows(IllegalStateException::class.java) { runner().validate() }
-        assertEquals("9", scalar("SELECT count(*) FROM group33_schema_history"))
+        assertEquals((releaseVersion - 1).toString(), scalar("SELECT count(*) FROM group33_schema_history"))
     }
 
     @Test fun `independent concurrent migrators apply each version once`() {
@@ -156,8 +174,8 @@ class PostgresSchemaMigrationTest {
         try {
             val futures = (1..4).map { pool.submit<Int> { start.await(); runner().migrate() } }
             start.countDown()
-            assertEquals(10, futures.sumOf { it.get(30, TimeUnit.SECONDS) })
-            assertEquals("1,2,3,4,5,6,7,8,9,10", history())
+            assertEquals(releaseVersion, futures.sumOf { it.get(30, TimeUnit.SECONDS) })
+            assertEquals((1..releaseVersion).joinToString(","), history())
             runner().validate()
         } finally { pool.shutdownNow(); assertTrue(pool.awaitTermination(5, TimeUnit.SECONDS)) }
     }

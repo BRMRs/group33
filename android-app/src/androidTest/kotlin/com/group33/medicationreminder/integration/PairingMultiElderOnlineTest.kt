@@ -59,12 +59,15 @@ class PairingMultiElderOnlineTest {
     }
     private suspend fun chooseElder(activity: CaregiverHomeActivity, model: ChainViewModel,
                                     relationship: CareRelationshipView) {
+        instrumentation.runOnMainSync {
+            activity.findViewById<BottomNavigationView>(R.id.bottom_navigation).selectedItemId = R.id.nav_settings
+        }
         waitFor("idle dropdown") { !model.state.value.busy }
         waitFor("authorized dropdown option") {
             var ready = false
             instrumentation.runOnMainSync {
                 val selector = activity.findViewById<MaterialAutoCompleteTextView>(R.id.current_elder_value)
-                ready = selector.isEnabled && (0 until (selector.adapter?.count ?: 0)).any {
+                ready = selector.isShown && selector.isEnabled && (0 until (selector.adapter?.count ?: 0)).any {
                     selector.adapter.getItem(it) == relationship.elder.displayName }
             }
             ready
@@ -219,22 +222,17 @@ class PairingMultiElderOnlineTest {
             }
         }
         suspend fun openEditor(relationship: CareRelationshipView) {
-            waitFor("photo choice rendered") {
-                var found = false
+            waitFor("pending photo entry rendered") {
+                var clicked = false
                 instrumentation.runOnMainSync {
-                    found = descendants(activity.window.decorView).filterIsInstance<Button>().any {
-                        it.text.toString() == activity.getString(R.string.chain_view_photo_number, 1) }
+                    val notice = activity.findViewById<View>(R.id.c2_photo_inbox_notice)
+                    if (notice.isShown) clicked = notice.performClick()
                 }
-                found
-            }
-            instrumentation.runOnMainSync {
-                assertTrue(descendants(activity.window.decorView).filterIsInstance<Button>().single {
-                    it.text.toString() == activity.getString(R.string.chain_view_photo_number, 1) }.performClick())
+                clicked
             }
             waitFor("decoded photo for chosen Elder") { model.state.value.viewed?.elderId == relationship.elderId }
             instrumentation.runOnMainSync {
-                assertTrue(descendants(activity.window.decorView).filterIsInstance<Button>().single {
-                    it.text.toString() == activity.getString(R.string.browse_create_plan) }.performClick())
+                assertTrue(activity.findViewById<View>(R.id.c2_inbox_photo).performClick())
             }
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {
@@ -252,12 +250,12 @@ class PairingMultiElderOnlineTest {
                     val field = descendants(editor()).filterIsInstance<EditText>()[0]
                     field.requestRectangleOnScreen(android.graphics.Rect(0, 0, field.width, field.height), true)
                     val rect = android.graphics.Rect()
-                    val header = android.graphics.Rect()
-                    activity.findViewById<View>(R.id.current_elder_input).getGlobalVisibleRect(header)
+                    val content = android.graphics.Rect()
+                    activity.findViewById<View>(R.id.caregiver_scroll).getGlobalVisibleRect(content)
                     val navigation = android.graphics.Rect()
                     activity.findViewById<View>(R.id.bottom_navigation).getGlobalVisibleRect(navigation)
                     visible = field.height > 0 && field.getGlobalVisibleRect(rect) &&
-                        rect.height() == field.height && rect.top >= header.bottom && rect.bottom <= navigation.top
+                        rect.height() == field.height && rect.top >= content.top && rect.bottom <= navigation.top
                 }
                 visible
             }
@@ -265,7 +263,7 @@ class PairingMultiElderOnlineTest {
             instrumentation.runOnMainSync {
                 val fields = descendants(editor()).filterIsInstance<EditText>()
                 fields[0].setText("Draft ${relationship.elder.displayName}")
-                fields[1].setText("Fictional unsaved dosage")
+                editor().findViewById<EditText>(R.id.c2_editor_pills).setText("2")
             }
         }
         choose(a); openEditor(a)

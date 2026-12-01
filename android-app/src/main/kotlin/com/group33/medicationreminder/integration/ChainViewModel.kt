@@ -30,8 +30,23 @@ internal data class ChainUi(
     val photoDecodeFailed: Boolean = false, val editorPhotoId: String? = null,
     val signOut: SignOutStatus = SignOutStatus.IDLE,
     val hasPendingPairing: Boolean = false,
+    val sharedDataRefreshFailed: Boolean = false,
     val code: PairingCodeView? = null, val busy: Boolean = false, val message: Int = R.string.chain_ready,
-)
+) {
+    fun pendingMedicationPhotos(): List<MedicationPhotoView>? {
+        val current = (context as? CaregiverContextState.Active)?.context ?: return null
+        val medications = browser.medications?.takeIf { it.access == AccessState.AUTHORIZED && it.hasLocalData }
+            ?: return null
+        if (signOut != SignOutStatus.IDLE || session.readiness != AuthReadiness.READY ||
+            photo.scope != current.scope || browser.scope != current.scope ||
+            photo.elderId != current.elderId || browser.elderId != current.elderId ||
+            photo.access != AccessState.AUTHORIZED || !photo.hasLocalData || browser.access != AccessState.AUTHORIZED ||
+            browser.observationFailed) return null
+        // Confirmation creates the Medication/photo association atomically with its plan.
+        val linked = medications.value.mapNotNullTo(mutableSetOf()) { it.photoId }
+        return photo.photos.filterNot { it.id in linked }
+    }
+}
 
 /** Screen logic consumes existing Repository interfaces. No UI-owned identity, HTTP or DAO. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -53,6 +68,7 @@ internal class ChainViewModel(private val services: ChainServices,
     private var collection: Job? = null
     private var refreshJob: Job? = null
     private var decodedContent: PhotoContent? = null
+    private var uploadedPhotoToEdit: String? = null
     private var photoJob: Job? = null
     private var actionJob: Job? = null
     private var account = services.trusted.value.let { it?.scope to it?.generation }
@@ -84,7 +100,8 @@ internal class ChainViewModel(private val services: ChainServices,
                 val now = context as? CaregiverContextState.Active
                 if (old?.context != now?.context) {
                     photoJob?.cancel()
-                    mutable.update { it.copy(viewed = null, photo = CaregiverPhotoState(), browser = PlanBrowserState(), photoDecodeFailed = false, editorPhotoId = null) }
+                    mutable.update { it.copy(viewed = null, photo = CaregiverPhotoState(), browser = PlanBrowserState(),
+                        photoDecodeFailed = false, editorPhotoId = null, sharedDataRefreshFailed = false) }
                 }
                 mutable.update { it.copy(session = session, context = context,
                     hasPendingPairing = trusted != null && trusted.scope in pendingScopes,
@@ -165,9 +182,13 @@ internal class ChainViewModel(private val services: ChainServices,
             if (features?.photos?.state?.value?.observationError != null) features?.photos?.retryObservation()
             if (features?.browser?.state?.value?.observationFailed == true) features?.browser?.retryObservation()
         }
-        if (reportStatus) mutable.update {
+        mutable.update {
             if (!isCurrentCollection(it, trusted, elder, caregiverContext)) return@update it
-            it.copy(message = if (result is Outcome.Success) R.string.chain_refreshed else R.string.chain_failed)
+            val failed = (result as? Outcome.Success)?.value?.completion != SyncCompletion.COMPLETE
+            it.copy(
+                sharedDataRefreshFailed = failed,
+                message = if (!reportStatus) it.message else if (failed) R.string.chain_failed else R.string.chain_refreshed,
+            )
         }
     }
     private fun pairingCommand(
@@ -267,9 +288,10 @@ internal class ChainViewModel(private val services: ChainServices,
         collection?.cancel(); refreshJob?.cancel(); photoJob?.cancel()
         features?.photos?.clearContext(); features?.browser?.clearContext()
         target = next; features = null; decodedContent = null
+        uploadedPhotoToEdit = null
         if (next?.caregiver != null) caregiverTargets[next.elderId] = next
         mutable.update { it.copy(photo = CaregiverPhotoState(), browser = PlanBrowserState(),
-            viewed = null, photoDecodeFailed = false, editorPhotoId = null) }
+            viewed = null, photoDecodeFailed = false, editorPhotoId = null, sharedDataRefreshFailed = false) }
         if (next == null) return
         // Relationship/session identity is part of retention: a newly accepted relationship may
         // legitimately restore access, while a revoked original feature instance stays latched.
@@ -291,6 +313,11 @@ internal class ChainViewModel(private val services: ChainServices,
             combine(bound.photos.state, bound.browser.state) { photo, browser -> photo to browser }
                 .collect { (photo, browser) ->
                     if (target != next || !isCurrentCollection(mutable.value, next.trusted, next.elderId, next.caregiver)) return@collect
+                    val uploaded = uploadedPhotoToEdit
+                    if (uploaded != null && photo.selectedPhotoId != uploaded && photo.photos.any { it.id == uploaded }) {
+                        bound.photos.selectPhoto(uploaded)
+                        return@collect
+                    }
                     mutable.update { it.copy(photo = photo, browser = browser) }
                     val content = photo.content.takeIf { photo.contentStatus == PhotoContentStatus.AVAILABLE }
                     if (content !== decodedContent) {
@@ -306,13 +333,29 @@ internal class ChainViewModel(private val services: ChainServices,
     }
 
     fun viewPhoto(id: String) {
+        uploadedPhotoToEdit = null
         mutable.update { it.copy(editorPhotoId = null) }
         if (mutable.value.context is CaregiverContextState.Active) features?.photos?.selectPhoto(id)
     }
     fun createPlanForViewedPhoto() {
         val viewed = mutable.value.viewed ?: return
+        uploadedPhotoToEdit = null
         if (mutable.value.context is CaregiverContextState.Active)
             mutable.update { it.copy(editorPhotoId = viewed.metadata.id) }
+    }
+    fun createPlanForUploadedPhoto(id: String) {
+        if (mutable.value.context !is CaregiverContextState.Active) return
+        if (mutable.value.viewed?.metadata?.id == id) {
+            createPlanForViewedPhoto()
+        } else {
+            uploadedPhotoToEdit = id
+            mutable.update { it.copy(viewed = null, photoDecodeFailed = false, editorPhotoId = null) }
+            features?.photos?.selectPhoto(id)
+        }
+    }
+    fun closePlanEditor() {
+        uploadedPhotoToEdit = null
+        mutable.update { it.copy(editorPhotoId = null) }
     }
     fun retryPhotoContent() { features?.photos?.retryContent() }
     fun retryPhotoDecode() {
@@ -330,7 +373,6 @@ internal class ChainViewModel(private val services: ChainServices,
     }
     fun retryPhotoObservation() { features?.photos?.retryObservation() }
     fun retryPlanObservation() { features?.browser?.retryObservation() }
-    fun selectPlan(id: String?) { features?.browser?.selectPlan(id) }
 
     /** #55 owns content retrieval. This bridge only decodes its actual private bytes. */
     private fun decodePhoto(next: Target, bound: Features, metadata: MedicationPhotoView, content: PhotoContent) {
@@ -340,8 +382,10 @@ internal class ChainViewModel(private val services: ChainServices,
                 if (isActive && target == next && decodedContent === content &&
                     bound.photos.state.value.selectedPhotoId == metadata.id &&
                     isCurrentCollection(mutable.value, next.trusted, next.elderId, next.caregiver)) {
+                    val createPlan = uploadedPhotoToEdit == metadata.id
+                    if (createPlan) uploadedPhotoToEdit = null
                     mutable.update { it.copy(viewed = ViewedPhoto(metadata, bitmap, next.trusted.scope,
-                        next.trusted.generation, next.elderId)) }
+                        next.trusted.generation, next.elderId), editorPhotoId = if (createPlan) metadata.id else it.editorPhotoId) }
                 } else bitmap.recycle()
             } catch (cancelled: CancellationException) { throw cancelled
             } catch (_: Exception) {
@@ -361,13 +405,15 @@ internal class ChainViewModel(private val services: ChainServices,
 }
 
 /** Bounded private-byte decoding stays separate from the original feature's retrieval state. */
-private suspend fun decodePhotoContent(content: PhotoContent): Bitmap = withContext(Dispatchers.IO) {
+private suspend fun decodePhotoContent(content: PhotoContent): Bitmap = decodePhotoContent(content, 1280)
+
+internal suspend fun decodePhotoContent(content: PhotoContent, maxEdge: Int): Bitmap = withContext(Dispatchers.IO) {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     content.openStream().use { BitmapFactory.decodeStream(it, null, bounds) }
     require(bounds.outWidth > 0 && bounds.outHeight > 0)
     val options = BitmapFactory.Options().apply {
         inSampleSize = 1
-        while (bounds.outWidth / inSampleSize > 1280 || bounds.outHeight / inSampleSize > 1280) inSampleSize *= 2
+        while (bounds.outWidth / inSampleSize > maxEdge || bounds.outHeight / inSampleSize > maxEdge) inSampleSize *= 2
     }
     content.openStream().use { BitmapFactory.decodeStream(it, null, options) } ?: error("Invalid photo")
 }

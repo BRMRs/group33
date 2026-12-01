@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="c2_ui_new_plan">新建用药计划</string>
+    <string name="c2_photo_add_title">添加药品照片</string>
+    <string name="c2_photo_camera">拍照</string>
+    <string name="c2_photo_gallery">图库</string>
+    <string name="c2_photo_retake">重拍</string>
+    <string name="c2_photo_continue">使用照片并新建计划</string>
+    <string name="c2_photo_source_prompt">是否拍照新建用药计划？</string>
+    <string name="c2_photo_source_yes">是</string>
+    <string name="c2_photo_source_no">否</string>
+    <string name="c2_photo_source_gallery">从图库选择</string>
+    <string name="c2_ui_empty_plan_title">暂无用药计划</string>
+    <string name="c2_ui_empty_plan_hint">老人的用药计划会显示在这里</string>
+    <string name="c2_ui_shared_data_load_failed">暂时无法更新共享的用药计划和照片。</string>
+    <string name="c2_ui_retry_shared_data">重试</string>
+    <plurals name="c2_ui_pending_photo_notice">
+        <item quantity="other">有 %d 张待处理的药品照片。</item>
+    </plurals>
+    <plurals name="c2_ui_pending_photo_title">
+        <item quantity="other">收到 %d 张药品照片</item>
+    </plurals>
+    <string name="c2_ui_photo_notice_action">查看照片并新建计划</string>
+    <string name="c2_ui_photo_notice_description">%1$s查看照片并新建计划。</string>
+    <plurals name="c2_ui_pending_photo_badge">
+        <item quantity="other">%d 张待处理的药品照片</item>
+    </plurals>
+    <string name="c2_ui_pending_photos_unavailable">暂时无法核对哪些照片还需要建计划。</string>
+    <string name="c2_ui_pending_photos_empty">没有待处理的药品照片</string>
+    <string name="c2_ui_all_photos">全部照片</string>
+    <string name="c2_ui_view_all_photos">查看全部照片</string>
+    <string name="c2_ui_photo_options">照片选项</string>
+    <string name="c2_ui_photo_delete">删除</string>
+    <string name="c2_ui_photo_delete_title">删除该药品照片？</string>
+    <string name="c2_ui_photo_delete_message">照片将从待处理列表移除，仍可在「全部照片」中查看或恢复。</string>
+    <string name="c2_ui_photo_dismissed">已移出待处理</string>
+    <string name="c2_ui_photo_restore">恢复为待处理</string>
+    <string name="c2_ui_photo_restored">已恢复为待处理</string>
+    <string name="c2_ui_photo_undo">撤销</string>
+    <string name="c2_ui_photo_linked_plans">关联的用药计划</string>
+    <string name="c2_ui_photo_linked_plans_unavailable">这张照片已关联用药计划。暂时无法显示计划详情。</string>
+    <string name="c2_ui_photo_linked_plan_entry">%1$s • %2$s</string>
+    <string name="c2_ui_back_to_photos">返回照片</string>
+    <string name="c2_ui_photo_position">第 %1$d 张，共 %2$d 张</string>
+    <string name="c2_ui_photo_tap_hint">点击照片新建用药计划。</string>
+    <string name="c2_ui_photo_create_plan">药品照片，点击新建用药计划。</string>
+    <string name="c2_ui_photo_previous">上一张</string>
+    <string name="c2_ui_photo_next">下一张</string>
+    <string name="c2_ui_photo_first">查看第一张照片</string>
+    <string name="c2_ui_other_plans">其他计划</string>
+    <string name="c2_ui_back_to_plans">返回计划</string>
+    <string name="c2_ui_period">周期规划</string>
+    <string name="c2_ui_choose_value">点击设置</string>
+    <string name="c2_ui_days_value">共 %1$s 天</string>
+    <string name="c2_ui_daily_value">%1$s次 / 相同剂量</string>
+    <string name="c2_ui_setting_label">%1$s，%2$s</string>
+    <string name="c2_ui_time_pending">设置时间</string>
+    <string name="c2_ui_time_slot">设置第 %1$d 次提醒时间</string>
+    <string name="c2_ui_times_remaining">另外还有 %1$d 个提醒时间待设置</string>
+    <string name="c2_period_frequency_summary">服用频率 · %1$s</string>
+    <string name="c2_period_every_day">每天</string>
+    <plurals name="c2_period_weekly_count">
+        <item quantity="other">每周%1$d次</item>
+    </plurals>
+    <string name="c2_period_select_weekdays">请选择服用日</string>
+    <string name="c2_period_plan_weekdays">每周服用日 · %1$s</string>
+    <string name="c2_period_interval_settings">间隔设置</string>
+    <string name="c2_period_dates">用药起止日期</string>
+    <string name="c2_period_end_empty">未填写</string>
+    <string name="c2_period_sheet_title">用药频率</string>
+    <string name="c2_period_daily_option">每天服用</string>
+    <string name="c2_period_cycle_option">按周期服用</string>
+    <string name="c2_period_on_days">连续服用</string>
+    <string name="c2_period_off_days">随后停用</string>
+    <string name="c2_period_day_unit">天</string>
+    <string name="c2_period_cycle_summary">服用 %1$d 天，停用 %2$d 天</string>
+    <string name="c2_period_cycle_note">从用药开始日期起循环重复。</string>
+    <string name="c2_period_invalid_cycle">服用和停用天数都至少为 1 天。</string>
+    <string name="c2_period_no_scheduled_dates">请选择包含服用日的用药起止日期。</string>
+    <string name="c2_period_recurrence_unavailable">当前连接的服务端尚未启用周期计划。</string>
+    <string name="c2_period_close">关闭用药频率</string>
+    <string name="c2_period_decrease_days">减少%1$s天数</string>
+    <string name="c2_period_increase_days">增加%1$s天数</string>
+    <string-array name="c2_period_weekdays">
+        <item>一</item>
+        <item>二</item>
+        <item>三</item>
+        <item>四</item>
+        <item>五</item>
+        <item>六</item>
+        <item>日</item>
+    </string-array>
+</resources>

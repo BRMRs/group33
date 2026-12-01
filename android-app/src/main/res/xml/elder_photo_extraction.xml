@@ -2,12 +2,14 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="elder-photos/" />
+        <exclude domain="sharedpref" path="caregiver_photo_triage.xml" />
         <exclude domain="database" path="reminders.db" />
         <exclude domain="database" path="reminders.db-shm" />
         <exclude domain="database" path="reminders.db-wal" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="elder-photos/" />
+        <exclude domain="sharedpref" path="caregiver_photo_triage.xml" />
         <exclude domain="database" path="reminders.db" />
         <exclude domain="database" path="reminders.db-shm" />
         <exclude domain="database" path="reminders.db-wal" />

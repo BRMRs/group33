@@ -1,6 +1,12 @@
 package com.group33.medicationreminder.integration
 
 import android.content.Context
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import com.group33.medicationreminder.Group33Application
 import com.group33.medicationreminder.core.data.contract.AuthReadiness
 import com.group33.medicationreminder.core.data.contract.Outcome
 import com.group33.medicationreminder.core.data.contract.TrustedSessionContext
@@ -13,6 +19,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
@@ -45,6 +52,12 @@ internal class ChainDoseReminders(
     }
 
     fun start(scope: CoroutineScope) {
+        // Keep the existing 24-hour generation window moving across days with no pending alarm.
+        WorkManager.getInstance(app).enqueueUniquePeriodicWork(
+            "elder-reminder-generation-window",
+            ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<ReminderWindowWorker>(6, TimeUnit.HOURS).build(),
+        )
         scope.launch {
             combine(repo.services.auth.observeSession(), repo.services.trusted) { session, trusted ->
                 trusted?.takeIf { session.readiness == AuthReadiness.READY &&
@@ -204,4 +217,11 @@ internal class ChainDoseReminders(
         )
     }
 
+}
+
+internal class ReminderWindowWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        (applicationContext as? Group33Application)?.elderDoses?.refresh()
+        return Result.success()
+    }
 }

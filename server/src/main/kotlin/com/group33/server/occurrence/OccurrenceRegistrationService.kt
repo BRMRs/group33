@@ -3,6 +3,7 @@ package com.group33.server.occurrence
 import com.group33.server.auth.AnonymousUser
 import com.group33.server.pairing.CodeStoreBusy
 import com.group33.server.plan.PlanSelfOverlapValidator
+import com.group33.server.plan.medicationAt
 import com.group33.shared.contract.*
 import com.group33.shared.model.DoseStatus
 import com.group33.shared.model.UserRole
@@ -83,8 +84,10 @@ internal class OccurrenceRegistrationService(private val store: OccurrenceRegist
                         val deadline = Math.addExact(evidence.plannedAtEpochMillis, RESPONSE_WINDOW)
                         val status = when { receivedAt < evidence.plannedAtEpochMillis -> DoseStatus.SCHEDULED
                             receivedAt < deadline -> DoseStatus.DUE; else -> DoseStatus.MISSED }
+                        val medication = revision.medicationAt(evidence.occurrence.localTime)
                         val event = DoseEventView(newId().toString(), elderId, evidence.occurrence, evidence.planRevision,
-                            revision.medicationId, revision.medicationSnapshot, evidence.executionTimeZoneId, evidence.plannedAtEpochMillis,
+                            revision.medicationId, medication,
+                            evidence.executionTimeZoneId, evidence.plannedAtEpochMillis,
                             deadline, evidence, status, emptyList(), receivedAt)
                         val receipt = OccurrenceRegistrationReceipt(evidence.generationId, receivedAt, event)
                         pending += RegisteredOccurrence(actor.installationId, key, receipt)
@@ -118,8 +121,11 @@ internal class OccurrenceRegistrationService(private val store: OccurrenceRegist
             require(e.occurrence.localDate.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")))
             require(e.occurrence.localTime.matches(Regex("(?:[01][0-9]|2[0-3]):[0-5][0-9]")))
             val date = LocalDate.parse(e.occurrence.localDate); val time = LocalTime.parse(e.occurrence.localTime)
-            if (date < LocalDate.parse(revision.startDate) || revision.endDate?.let { date > LocalDate.parse(it) } == true)
+            val start = LocalDate.parse(revision.startDate)
+            if (date < start || revision.endDate?.let { date > LocalDate.parse(it) } == true)
                 invalid("occurrence.localDate", "OUTSIDE_CONFIRMED_RANGE")
+            else if (!revision.recurrence.includes(start, date))
+                invalid("occurrence.localDate", "NOT_IN_CONFIRMED_SCHEDULE")
             if (e.occurrence.localTime !in revision.localTimes) invalid("occurrence.localTime", "NOT_IN_CONFIRMED_PLAN")
             val zone = ZoneId.of(revision.executionTimeZoneId)
             val instant = resolve(date.atTime(time), zone)

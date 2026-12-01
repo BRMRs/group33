@@ -1,6 +1,8 @@
 package com.group33.medicationreminder.integration
 
 import com.group33.medicationreminder.BuildConfig
+import com.group33.shared.contract.ContractProtocol
+
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
@@ -58,6 +60,10 @@ internal open class ChainHttp(base: String, private val retryTransient: Boolean 
             connection.readTimeout = if (BuildConfig.DEBUG) 10_000 else 30_000
             connection.useCaches = false
             connection.requestMethod = method
+            if (method == "PATCH" && path.startsWith("/api/v1/reminder-plans/")) {
+                connection.setRequestProperty(ContractProtocol.PLAN_RECURRENCE_HEADER, "1")
+                connection.setRequestProperty(ContractProtocol.PLAN_TIMED_DOSES_HEADER, "1")
+            }
             token?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
             operationId?.let { connection.setRequestProperty("Idempotency-Key", it) }
             if (photo != null) {

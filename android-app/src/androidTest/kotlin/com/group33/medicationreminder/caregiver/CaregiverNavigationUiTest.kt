@@ -15,6 +15,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.group33.medicationreminder.R
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import org.junit.After
+import org.hamcrest.Matchers.not
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
@@ -46,12 +47,10 @@ class CaregiverNavigationUiTest {
     fun bottomNavigationSwitchesDestinationsAndShowsNoElderGuidance() {
         ActivityScenario.launch<CaregiverHomeActivity>(Intent(context, CaregiverHomeActivity::class.java)).use { scenario ->
             onView(withId(R.id.bottom_navigation)).check(matches(isDisplayed()))
-            onView(withId(R.id.current_elder_value)).check(matches(withText(R.string.caregiver_no_current_elder)))
-            scenario.onActivity { activity ->
-                val selector = activity.findViewById<MaterialAutoCompleteTextView>(R.id.current_elder_value)
-                assertFalse(selector.isEnabled)
-                assertNull("Selection must not open a text keyboard", selector.keyListener)
-            }
+            onView(withId(R.id.caregiver_header)).check(matches(not(isDisplayed())))
+            onView(withId(R.id.current_elder_card)).check(matches(not(isDisplayed())))
+            onView(withId(R.id.page_title)).check(matches(not(isDisplayed())))
+            onView(withId(R.id.caregiver_new_plan)).check(matches(not(isDisplayed())))
             onView(withId(R.id.page_message)).check(matches(withText(R.string.caregiver_context_unavailable)))
 
             onView(withId(R.id.nav_records)).perform(click())
@@ -62,15 +61,23 @@ class CaregiverNavigationUiTest {
             }
 
             onView(withId(R.id.nav_settings)).perform(click())
+            onView(withId(R.id.caregiver_header)).check(matches(isDisplayed()))
+            onView(withId(R.id.current_elder_card)).check(matches(isDisplayed()))
+            onView(withId(R.id.current_elder_value)).check(matches(withText(R.string.caregiver_no_current_elder)))
             scenario.onActivity { activity ->
                 assertSelectedDestination(activity, R.id.nav_settings)
+                val selector = activity.findViewById<MaterialAutoCompleteTextView>(R.id.current_elder_value)
+                assertFalse(selector.isEnabled)
+                assertNull("Selection must not open a text keyboard", selector.keyListener)
             }
             onView(withId(R.id.page_title)).check(matches(withText(R.string.caregiver_settings_title)))
             onView(withId(R.id.language_button)).check(matches(isDisplayed()))
 
             onView(withId(R.id.nav_plans)).perform(click())
-            onView(withId(R.id.page_title)).check(matches(withText(R.string.caregiver_plans_title)))
-            onView(withId(R.id.language_button)).check(matches(org.hamcrest.Matchers.not(isDisplayed())))
+            onView(withId(R.id.page_title)).check(matches(not(isDisplayed())))
+            onView(withId(R.id.caregiver_header)).check(matches(not(isDisplayed())))
+            onView(withId(R.id.current_elder_card)).check(matches(not(isDisplayed())))
+            onView(withId(R.id.language_button)).check(matches(not(isDisplayed())))
         }
     }
 
@@ -95,6 +102,8 @@ class CaregiverNavigationUiTest {
             .putExtra("com.group33.medicationreminder.LOCAL_NAV_DEMO", true)
         ActivityScenario.launch<CaregiverHomeActivity>(intent).use {
             onView(withId(R.id.demo_banner)).check(matches(isDisplayed()))
+            onView(withId(R.id.current_elder_card)).check(matches(not(isDisplayed())))
+            onView(withId(R.id.nav_settings)).perform(click())
             onView(withId(R.id.current_elder_value)).check(matches(withText("Demo elder")))
             onView(withId(R.id.current_elder_hint)).check(matches(withText(R.string.caregiver_preview_relationship)))
         }

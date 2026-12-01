@@ -176,7 +176,8 @@ internal class InMemoryPairingCodeStore(private val lockWaitMillis: Long = 1_000
                     check(value.origin.actorId == event.elderId && value.receipt.generationId == event.generationEvidence.generationId)
                     check(event.occurrence == event.generationEvidence.occurrence && event.planRevision == event.generationEvidence.planRevision)
                     val revision = checkNotNull(stagedRevisions[event.occurrence.planId to event.planRevision])
-                    check(revision.elderId == event.elderId && revision.medicationId == event.medicationId && revision.medicationSnapshot == event.medicationSnapshot)
+                    check(revision.elderId == event.elderId && revision.medicationId == event.medicationId &&
+                        revision.medicationAt(event.occurrence.localTime) == event.medicationSnapshot)
                     check(event.occurrence !in stagedOccurrences && stagedOccurrences.values.none {
                         it.receipt.event.id == event.id || it.receipt.event.elderId == event.elderId && it.receipt.generationId == value.receipt.generationId })
                     stagedOccurrences[event.occurrence] = RegistrationCopies.occurrence(value)

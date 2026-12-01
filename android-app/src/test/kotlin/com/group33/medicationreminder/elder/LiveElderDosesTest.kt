@@ -2,6 +2,7 @@ package com.group33.medicationreminder.elder
 
 import com.group33.shared.contract.MedicationView
 import com.group33.shared.contract.OccurrenceKey
+import com.group33.shared.contract.PlanRecurrence
 import com.group33.shared.contract.ReminderPlanView
 import java.time.Clock
 import java.time.Instant
@@ -27,6 +28,17 @@ class LiveElderDosesTest {
             Instant.ofEpochMilli(dose.plannedAt + 7_200_000), 47).isEmpty())
     }
 
+    @Test fun eachOccurrenceCarriesTheDosageForItsNominalTimeIncludingADstGap() {
+        val schedule = plan.copy(localTimes = listOf("02:30", "19:00"),
+            dosageByTime = mapOf("19:00" to "1 mL", "02:30" to "0.5 mL"))
+        val now = Instant.parse("2026-03-08T05:00:00Z")
+        val doses = nextElderOccurrences(listOf(schedule), listOf(medicine), now, 45)
+        assertEquals(mapOf("02:30" to "0.5 mL", "19:00" to "1 mL"),
+            doses.associate { it.key.localTime to it.medication.dosageText })
+        val ordinary = nextElderOccurrences(listOf(schedule.copy(dosageByTime = null)), listOf(medicine), now, 45)
+        assertEquals(listOf("1", "1"), ordinary.map { it.medication.dosageText })
+    }
+
     @Test fun firstSyncWithinResponseWindowCreatesDoseButDeadlineDoesNotReopenIt() {
         val planned = Instant.parse("2026-03-08T07:30:00Z")
         val withinWindow = nextElderOccurrences(listOf(plan), listOf(medicine), planned.plusSeconds(600), 45)
@@ -35,6 +47,21 @@ class LiveElderDosesTest {
 
         val atDeadline = nextElderOccurrences(listOf(plan), listOf(medicine), planned.plusSeconds(7_200), 46)
         assertTrue(atDeadline.isEmpty())
+    }
+
+    @Test fun weekdaySelectionUsesThePlanZoneAndCycleResumesAfterOffDays() {
+        val base = plan.copy(startDate = "2026-11-29", endDate = "2026-12-03",
+            executionTimeZoneId = "Pacific/Kiritimati", localTimes = listOf("08:00"))
+        fun dates(rule: PlanRecurrence, utc: String) = nextElderOccurrences(
+            listOf(base.copy(recurrence = rule)), listOf(medicine), Instant.parse(utc), 45,
+        ).map { it.key.localDate }
+        val weekdays = PlanRecurrence(weekdays = listOf(1))
+        assertEquals(listOf("2026-11-30"), dates(weekdays, "2026-11-29T12:00:00Z"))
+        assertTrue(dates(weekdays, "2026-11-30T12:00:00Z").isEmpty())
+        val cycle = PlanRecurrence(onDays = 2, offDays = 1)
+        assertTrue(dates(cycle, "2026-11-30T12:00:00Z").isEmpty())
+        assertEquals(listOf("2026-12-02"), dates(cycle, "2026-12-01T12:00:00Z"))
+        assertTrue(dates(cycle, "2026-12-03T12:00:00Z").isEmpty())
     }
 
     @Test fun groupedDoseHonorsExclusiveDeadlineAndSnooze() {

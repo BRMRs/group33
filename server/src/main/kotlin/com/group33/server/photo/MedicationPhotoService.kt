@@ -25,16 +25,25 @@ internal sealed interface PhotoBusinessResult {
 internal class MedicationPhotoService(private val metadata: PhotoMetadataStore, private val objects: PhotoObjectStore,
     private val clock: Clock = Clock.systemUTC()) {
     fun upload(actor: AnonymousUser, elderId: String, operationId: UUID, bytes: ByteArray, declaredType: String): PhotoBusinessResult {
-        if (actor.id != elderId) return rejected(PhotoBusinessRejection.RESOURCE_NOT_ACCESSIBLE)
-        if (actor.role != UserRole.ELDER) return rejected(PhotoBusinessRejection.ROLE_NOT_ALLOWED)
+        if (actor.role == UserRole.ELDER && actor.id != elderId) return rejected(PhotoBusinessRejection.RESOURCE_NOT_ACCESSIBLE)
+        if (actor.role == UserRole.CAREGIVER && actor.id == elderId) return rejected(PhotoBusinessRejection.ROLE_NOT_ALLOWED)
         val source = bytes.copyOf()
         val mime = canonicalMime(declaredType)
         val digest = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(source))
-        val fingerprint = PairingCodeIssuanceService.hash("${ContractProtocol.CANONICALIZATION_VERSION}:SUBMIT_PHOTO:$elderId:${source.size}:$digest:$mime")
+        val payload = "${ContractProtocol.CANONICALIZATION_VERSION}:SUBMIT_PHOTO:$elderId:${source.size}:$digest:$mime"
         val key = PhotoUploadKey(actor.id, operationId)
         var staged: PhotoUploadOperation? = null
+        var uploadRelationshipId: String? = null
         val prepared = safely {
             metadata.photoTransaction { tx ->
+                if (actor.role == UserRole.CAREGIVER) {
+                    val relationship = tx.activeRelationship(elderId)?.takeIf { it.caregiverId == actor.id }
+                        ?: return@photoTransaction rejected(PhotoBusinessRejection.RESOURCE_NOT_ACCESSIBLE)
+                    uploadRelationshipId = relationship.id
+                }
+                val fingerprint = PairingCodeIssuanceService.hash(
+                    uploadRelationshipId?.let { "$payload:relationship:$it" } ?: payload,
+                )
                 val old = tx.photoOperation(key)
                 if (old != null && (old.installationId != actor.installationId || old.elderId != elderId || old.fingerprint != fingerprint))
                     return@photoTransaction rejected(PhotoBusinessRejection.IDEMPOTENCY_KEY_REUSED)
@@ -64,12 +73,14 @@ internal class MedicationPhotoService(private val metadata: PhotoMetadataStore, 
         }
         return safely {
             metadata.photoTransaction { tx ->
+                if (uploadRelationshipId != null && tx.activeRelationship(elderId)?.id != uploadRelationshipId)
+                    return@photoTransaction rejected(PhotoBusinessRejection.RESOURCE_NOT_ACCESSIBLE)
                 val current = checkNotNull(tx.photoOperation(key))
-                check(current.fingerprint == fingerprint && current.photoId == intent.photoId)
+                check(current.fingerprint == intent.fingerprint && current.photoId == intent.photoId)
                 current.receipt?.let { return@photoTransaction PhotoBusinessResult.Uploaded(it) }
                 val view = MedicationPhotoView(intent.photoId.toString(), elderId, mime, clock.millis())
                 tx.publishPhoto(ReadyMedicationPhoto(view, objectKey))
-                tx.putPhotoOperation(key, PhotoUploadOperation(actor.installationId, elderId, fingerprint, intent.photoId,
+                tx.putPhotoOperation(key, PhotoUploadOperation(actor.installationId, elderId, intent.fingerprint, intent.photoId,
                     PhotoUploadState.READY, receipt = view))
                 PhotoBusinessResult.Uploaded(view)
             }

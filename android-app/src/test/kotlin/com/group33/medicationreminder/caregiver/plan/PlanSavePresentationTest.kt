@@ -82,7 +82,7 @@ class PlanSavePresentationTest {
     }
 
     @Test
-    fun translationsHaveMatchingKeysAndUsableOrderedTimeZonePlaceholders() {
+    fun translationsHaveMatchingKeysAndUsableReminderZoneExample() {
         val english = strings("values")
         val chinese = strings("values-zh")
         assertEquals(english.keys, chinese.keys)
@@ -94,9 +94,10 @@ class PlanSavePresentationTest {
                 placeholders.findAll(chinese.getValue(key)).map { it.value }.toList())
         }
         for (resources in listOf(english, chinese)) {
-            val text = String.format(Locale.ROOT, resources.getValue("c2_plan_zone_comparison"),
-                "Europe/London", "Asia/Shanghai", "America/New_York")
-            listOf("Europe/London", "Asia/Shanghai", "America/New_York").forEach { assertTrue(text.contains(it)) }
+            val text = String.format(Locale.ROOT, resources.getValue("c2_settings_plan_zone_example"),
+                "Europe/London", "2026-11-29 16:00")
+            assertTrue(text.contains("Europe/London"))
+            assertTrue(text.contains("2026-11-29 16:00"))
             assertFalse(text.contains("%"))
         }
     }

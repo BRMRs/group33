@@ -600,9 +600,12 @@ internal class ChainRepository(
                             publish(l) { onPairingCode(code) }
                         }
                     }
-                    OnlineCommandKind.SUBMIT_PHOTO -> refreshGate.withLock { refreshPhotos(l, l.scope.userId) }
-                    OnlineCommandKind.CONFIRM_PLAN, OnlineCommandKind.UPDATE_PLAN, OnlineCommandKind.DEACTIVATE_PLAN ->
+                    OnlineCommandKind.SUBMIT_PHOTO ->
+                        refreshGate.withLock { refreshPhotos(l, record.targetId ?: l.scope.userId) }
+                    OnlineCommandKind.CONFIRM_PLAN ->
                         refreshGate.withLock { refreshPlans(l, checkNotNull(record.targetId)) }
+                    OnlineCommandKind.UPDATE_PLAN, OnlineCommandKind.DEACTIVATE_PLAN ->
+                        refreshGate.withLock { refreshPlans(l, checkNotNull(record.targetId).substringBefore('/')) }
                     else -> value(refresh())
                 }
             }
@@ -680,6 +683,9 @@ internal class ChainRepository(
                 }
                 is RecoveryReply.Rejected -> {
                     j.finish(claimed, CommandCompletion.Rejected(reply.error))
+                    if (reply.error.error.code == "PLAN_VERSION_CONFLICT" && expectedTarget != null) {
+                        safely { refreshGate.withLock { refreshPlans(l, expectedTarget.substringBefore('/')) } }
+                    }
                     return OnlineCommandResult.Rejected(command.operationId, reply.error)
                 }
                 else -> {
@@ -719,8 +725,19 @@ internal class ChainRepository(
         }
         if (response.status !in 200..299) return RecoveryReply.Rejected(remote(response)) to null
         val body = response.text()
+        if (claim.command.commandKind == OnlineCommandKind.SUBMIT_PHOTO) {
+            val photo = json.decodeFromString(MedicationPhotoView.serializer(), body)
+            check(photo.elderId == (claim.command.targetId ?: l.scope.userId))
+        }
+        val kind = claim.command.commandKind
         val id = if (body.isEmpty()) claim.command.targetId ?: claim.command.operationId
-            else JSONObject(body).let { if (claim.command.commandKind == OnlineCommandKind.CONFIRM_PLAN) it.getJSONObject("plan").getString("id") else it.getString("id") }
+            else JSONObject(body).let {
+                if (kind == OnlineCommandKind.CONFIRM_PLAN || kind == OnlineCommandKind.UPDATE_PLAN)
+                    it.getJSONObject("plan").getString("id") else it.getString("id")
+            }
+        if (kind == OnlineCommandKind.UPDATE_PLAN || kind == OnlineCommandKind.DEACTIVATE_PLAN) {
+            check(id == claim.command.targetId?.substringAfter('/'))
+        }
         val resultKind = when (claim.command.commandKind) {
             OnlineCommandKind.ISSUE_PAIRING_CODE -> CommandResultKind.PAIRING_CODE
             OnlineCommandKind.REQUEST_PAIRING, OnlineCommandKind.CANCEL_PAIRING_REQUEST -> CommandResultKind.PAIRING_REQUEST
@@ -758,6 +775,11 @@ internal class ChainRepository(
             return OnlineCommandResult.NotSubmitted(command.operationId, local(LocalFailureCode.SESSION_NOT_READY))
         }
         if (command.scope != l.scope) return OnlineCommandResult.NotSubmitted(command.operationId, local(LocalFailureCode.SESSION_NOT_READY))
+        val elderId = when (mutableSession.value.user?.role) {
+            UserRole.ELDER -> l.scope.userId.takeIf { command.targetId == null }
+            UserRole.CAREGIVER -> command.targetId
+            null -> null
+        } ?: return OnlineCommandResult.NotSubmitted(command.operationId, local(LocalFailureCode.INVALID_INPUT))
         val payload = try { uploadGate.withLock { withContext(Dispatchers.IO) {
             require(source.byteCount in 1..5_242_880 && source.contentType in setOf("image/jpeg", "image/png"))
             val file = File(uploads, "${command.operationId}.image")
@@ -775,11 +797,13 @@ internal class ChainRepository(
                 } finally { temporary.delete() }
             }
             require(file.length() == source.byteCount && hash(file) == source.sha256)
-            envelope("POST", "/api/v1/elders/${segment(l.scope.userId)}/medication-photos")
+            envelope("POST", "/api/v1/elders/${segment(elderId)}/medication-photos")
                 .put("photo", file.name).put("photoType", source.contentType).put("byteCount", source.byteCount).put("sha256", source.sha256)
         } } } catch (cancelled: CancellationException) { throw cancelled
         } catch (_: Exception) { return OnlineCommandResult.NotSubmitted(command.operationId, local(LocalFailureCode.SOURCE_UNAVAILABLE)) }
-        return submit(command, OnlineCommandKind.SUBMIT_PHOTO, null, payload) { json.decodeFromString(MedicationPhotoView.serializer(), it) }
+        return submit(command, OnlineCommandKind.SUBMIT_PHOTO, command.targetId, payload) {
+            json.decodeFromString(MedicationPhotoView.serializer(), it)
+        }
     }
 
     override suspend fun confirm(elderId: String, draft: ConfirmReminderPlanRequest, command: CommandContext) =
@@ -787,10 +811,33 @@ internal class ChainRepository(
             envelope("POST", "/api/v1/elders/${segment(elderId)}/reminder-plan-confirmations",
                 json.encodeToString(ConfirmReminderPlanRequest.serializer(), draft.copy(plan = draft.plan.copy(localTimes = draft.plan.localTimes.sorted()))))) {
             json.decodeFromString(ConfirmReminderPlanResponse.serializer(), it) }
-    override suspend fun update(planId: String, draft: UpdateReminderPlanRequest, command: CommandContext): OnlineCommandResult<UpdateReminderPlanResponse> =
-        OnlineCommandResult.NotSubmitted(command.operationId, local(LocalFailureCode.INVALID_INPUT))
-    override suspend fun deactivate(planId: String, expectedRevision: Long, command: CommandContext): OnlineCommandResult<ReminderPlanView> =
-        OnlineCommandResult.NotSubmitted(command.operationId, local(LocalFailureCode.INVALID_INPUT))
+    override suspend fun update(planId: String, draft: UpdateReminderPlanRequest, command: CommandContext): OnlineCommandResult<UpdateReminderPlanResponse> {
+        val target = mutationTarget(command, planId)
+            ?: return OnlineCommandResult.NotSubmitted(command.operationId, local(LocalFailureCode.INVALID_INPUT))
+        return submit(command, OnlineCommandKind.UPDATE_PLAN, target,
+            envelope("PATCH", "/api/v1/reminder-plans/${segment(planId)}",
+                json.encodeToString(UpdateReminderPlanRequest.serializer(), draft))) {
+            json.decodeFromString(UpdateReminderPlanResponse.serializer(), it)
+        }
+    }
+
+    override suspend fun deactivate(planId: String, expectedRevision: Long, command: CommandContext): OnlineCommandResult<ReminderPlanView> {
+        val target = mutationTarget(command, planId)
+            ?: return OnlineCommandResult.NotSubmitted(command.operationId, local(LocalFailureCode.INVALID_INPUT))
+        return submit(command, OnlineCommandKind.DEACTIVATE_PLAN, target,
+            envelope("POST", "/api/v1/reminder-plans/${segment(planId)}/deactivate",
+                json.encodeToString(DeactivateReminderPlanRequest.serializer(), DeactivateReminderPlanRequest(expectedRevision)))) {
+            json.decodeFromString(ReminderPlanView.serializer(), it)
+        }
+    }
+
+    private suspend fun mutationTarget(command: CommandContext, planId: String): String? {
+        val target = command.targetId ?: return null
+        val elderId = target.substringBefore('/')
+        if (target != "$elderId/$planId" || command.scope != mutableScope.value) return null
+        val cached = observePlans(elderId).first()
+        return target.takeIf { cached.access == AccessState.AUTHORIZED && cached.value.any { plan -> plan.id == planId } }
+    }
 
     private fun remote(reply: ChainHttp.Reply): RepositoryError.Remote {
         val error = runCatching { json.decodeFromString(ApiError.serializer(), reply.text()) }.getOrNull()
@@ -817,7 +864,8 @@ internal class ChainRepository(
     }
     private val supported = setOf(OnlineCommandKind.ISSUE_PAIRING_CODE, OnlineCommandKind.CANCEL_PAIRING_CODE,
         OnlineCommandKind.REQUEST_PAIRING, OnlineCommandKind.RESPOND_PAIRING, OnlineCommandKind.CANCEL_PAIRING_REQUEST,
-        OnlineCommandKind.REVOKE_RELATIONSHIP, OnlineCommandKind.SUBMIT_PHOTO, OnlineCommandKind.CONFIRM_PLAN)
+        OnlineCommandKind.REVOKE_RELATIONSHIP, OnlineCommandKind.SUBMIT_PHOTO, OnlineCommandKind.CONFIRM_PLAN,
+        OnlineCommandKind.UPDATE_PLAN, OnlineCommandKind.DEACTIVATE_PLAN)
 
     internal fun close() {
         jobs.cancel(); journals.values.forEach { it.close() }; cache.close()

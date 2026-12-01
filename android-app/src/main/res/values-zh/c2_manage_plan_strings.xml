@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="c2_manage_plan_extra_times">
+        <item quantity="other">另有 %d 个提醒时间</item>
+    </plurals>
+    <string name="c2_manage_plan_edit">修改计划</string>
+    <string name="c2_manage_plan_delete">删除计划</string>
+    <string name="c2_manage_plan_delete_confirm">删除这条用药计划？</string>
+    <string name="c2_manage_plan_delete_hint">删除后将停止安排新的提醒，已有的服药记录会保留。</string>
+    <string name="c2_manage_plan_deleted">计划已删除</string>
+    <string name="c2_manage_plan_delete_error">删除计划失败，请重试。</string>
+    <string name="c2_manage_plan_check_delete">核对删除结果</string>
+    <string name="c2_manage_plan_conflict">这条计划已更新，请从总览重新打开后再试。</string>
+    <string name="c2_manage_plan_open_photo">放大查看%1$s的照片</string>
+    <string name="c2_manage_plan_close_photo">关闭</string>
+    <string name="c2_manage_plan_edit_named">修改%1$s的计划</string>
+    <string name="c2_manage_plan_delete_named">删除%1$s的计划</string>
+    <string name="c2_manage_plan_open_ended">%1$s 起</string>
+    <string name="c2_manage_plan_date_range">%1$s 至 %2$s</string>
+    <string name="c2_manage_plan_scheduled">未开始</string>
+    <string name="c2_manage_plan_expired">已结束</string>
+</resources>

@@ -56,7 +56,7 @@ class PlanBrowserViewModelTest {
     }
     @Test fun `each terminal stream failure hides private data even when access later changes`() = runTest(dispatcher) {
         for (source in 0..2) {
-            val repo = Repository(); val vm = model(repo); runCurrent(); vm.selectPlan("plan")
+            val repo = Repository(); val vm = model(repo); runCurrent()
             when (source) {
                 0 -> { repo.fail = true; repo.plans.value = repo.plans.value.copy(isStale = true) }
                 1 -> { repo.failMeds = true; repo.meds.value = repo.meds.value.copy(isStale = true) }
@@ -64,7 +64,7 @@ class PlanBrowserViewModelTest {
             }
             runCurrent()
             assertEquals(AccessState.UNKNOWN, vm.state.value.access)
-            assertTrue(vm.state.value.items.isEmpty()); assertNull(vm.state.value.details)
+            assertTrue(vm.state.value.items.isEmpty()); assertNull(vm.state.value.medications)
             repo.plans.value = repo.plans.value.copy(access = AccessState.REVOKED)
             repo.meds.value = repo.meds.value.copy(access = AccessState.UNKNOWN); runCurrent()
             assertTrue(vm.state.value.items.isEmpty())
@@ -75,12 +75,12 @@ class PlanBrowserViewModelTest {
             assertEquals(listOf(plan), vm.state.value.items)
         }
     }
-    @Test fun `details preserve confirmed fields and photo reference without end date`() = runTest(dispatcher) {
+    @Test fun `list keeps confirmed fields and photo reference without end date`() = runTest(dispatcher) {
         val repo = Repository(); val vm = model(repo)
         assertEquals(PlanBrowserMessage.LOADING, vm.state.value.message)
-        runCurrent(); vm.selectPlan("plan")
-        assertEquals(plan, vm.state.value.details?.plan)
-        assertEquals("photo", vm.state.value.details?.medication?.photoId)
+        runCurrent()
+        assertEquals(plan, vm.state.value.items.single())
+        assertEquals("photo", vm.state.value.medications?.value?.single()?.photoId)
         assertEquals(PlanBrowserViewModel.sevenDayRange(today), repo.range)
     }
     @Test fun `empty is distinct from absent local data`() = runTest(dispatcher) {
@@ -98,10 +98,10 @@ class PlanBrowserViewModelTest {
         repo.fail = false; repo.plans.value = cached(listOf(plan)); vm.retryObservation(); runCurrent()
         assertFalse(vm.state.value.observationFailed); assertFalse(vm.state.value.isStale)
     }
-    @Test fun `revocation removes details and cannot be retried or rebound`() = runTest(dispatcher) {
-        val repo = Repository(); val vm = model(repo); runCurrent(); vm.selectPlan("plan")
+    @Test fun `revocation removes plans and cannot be retried or rebound`() = runTest(dispatcher) {
+        val repo = Repository(); val vm = model(repo); runCurrent()
         repo.meds.value = repo.meds.value.copy(access = AccessState.REVOKED); runCurrent()
-        assertNull(vm.state.value.details); assertTrue(vm.state.value.items.isEmpty())
+        assertNull(vm.state.value.medications); assertTrue(vm.state.value.items.isEmpty())
         repo.meds.value = cached(listOf(medication)); vm.retryObservation()
         vm.bind(repo, scope, "elder", today); runCurrent()
         assertEquals(PlanBrowserMessage.REVOKED, vm.state.value.message)
@@ -114,10 +114,10 @@ class PlanBrowserViewModelTest {
         assertTrue(vm.state.value.items.isEmpty())
     }
     @Test fun `switch clears old scope immediately and ignores previous repository updates`() = runTest(dispatcher) {
-        val repo = Repository(); val vm = model(repo); runCurrent(); vm.selectPlan("plan")
+        val repo = Repository(); val vm = model(repo); runCurrent()
         val next = Repository().also { it.plans.value = cached(emptyList()); it.meds.value = cached(emptyList()) }
         vm.bind(next, scope.copy(userId = "other"), "other-elder", today)
-        assertTrue(vm.state.value.items.isEmpty()); assertNull(vm.state.value.details)
+        assertTrue(vm.state.value.items.isEmpty()); assertNull(vm.state.value.medications)
         repo.plans.value = cached(listOf(plan.copy(revision = 2))); runCurrent()
         assertTrue(vm.state.value.items.isEmpty())
         vm.clearContext(); runCurrent()
@@ -143,13 +143,13 @@ class PlanBrowserViewModelTest {
         assertEquals(PlanPreviewMessage.EMPTY, vm.state.value.previewMessage)
     }
     @Test fun `unknown access clears both lists and preview then authorized data can recover`() = runTest(dispatcher) {
-        val repo = Repository(); val vm = model(repo); runCurrent(); vm.selectPlan("plan")
+        val repo = Repository(); val vm = model(repo); runCurrent()
         repo.meds.value = repo.meds.value.copy(access = AccessState.UNKNOWN); runCurrent()
         assertEquals(PlanPreviewMessage.ACCESS_UNKNOWN, vm.state.value.previewMessage)
-        assertTrue(vm.state.value.items.isEmpty()); assertNull(vm.state.value.details)
+        assertTrue(vm.state.value.items.isEmpty()); assertNull(vm.state.value.medications)
         repo.meds.value = cached(listOf(medication)); runCurrent()
         assertEquals(PlanBrowserMessage.RESULTS, vm.state.value.message)
-        assertNull(vm.state.value.details)
+        assertEquals(listOf(medication), vm.state.value.medications?.value)
     }
     @Test fun `mis scoped records and out of range preview fail without exposure`() = runTest(dispatcher) {
         val repo = Repository().also { it.plans.value = cached(listOf(plan.copy(elderId = "wrong"))) }

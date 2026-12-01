@@ -79,7 +79,7 @@ class PlanEditorDebugActivity : AppCompatActivity() {
                 recoveredState = OnlineCommandState.CONFIRMED
             }
             val form = PlanFormViewModel().apply {
-                updateInput(PlanFormInput(getString(R.string.c2_debug_name), getString(R.string.c2_debug_dose),
+                updateInput(PlanFormInput(getString(R.string.c2_debug_name), dose = PlanDoseInput(pillsPerDose = "1", dailyDoses = "2"),
                     localTimes = listOf("08:00", "20:00"), startDate = LocalDate.now().toString(),
                     executionTimeZoneId = "Asia/Shanghai"))
             }

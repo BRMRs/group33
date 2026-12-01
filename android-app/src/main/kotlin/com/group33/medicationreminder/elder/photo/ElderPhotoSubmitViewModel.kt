@@ -6,9 +6,12 @@ import com.group33.medicationreminder.core.data.contract.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** Supplied by the authenticated host. No preview repository or invented principal is installed. */
@@ -20,6 +23,7 @@ data class ElderPhotoDependencies(
     val photos: MedicationPhotoRepository,
     val commands: OnlineCommandRepository,
     val scope: StateFlow<RepositoryScope?>,
+    val targetElderId: String? = null,
 )
 
 data class PhotoDraft(val id: String, val source: PhotoSource, val previewPath: String)
@@ -40,6 +44,7 @@ data class ElderPhotoSubmitUiState(
     val draft: PhotoDraft? = null,
     val stage: PhotoStage = PhotoStage.EMPTY,
     val error: RepositoryError? = null,
+    val submittedPhotoId: String? = null,
 ) {
     val busy get() = stage == PhotoStage.LOADING || stage == PhotoStage.SUBMITTING
     val canSubmit get() = draft != null && stage in setOf(PhotoStage.PREVIEW, PhotoStage.NOT_SUBMITTED, PhotoStage.UNAVAILABLE, PhotoStage.REJECTED)
@@ -47,8 +52,13 @@ data class ElderPhotoSubmitUiState(
 
 class ElderPhotoSubmitViewModel(
     private val store: PhotoDraftStore,
-    private val dependencies: ElderPhotoDependencies?,
+    baseDependencies: ElderPhotoDependencies?,
+    targetScope: Flow<RepositoryScope?>? = null,
 ) : ViewModel() {
+    private val dependencies = baseDependencies?.let { deps ->
+        if (targetScope == null) deps
+        else deps.copy(scope = targetScope.stateIn(viewModelScope, SharingStarted.Eagerly, deps.scope.value))
+    }
     private val mutableState = MutableStateFlow(ElderPhotoSubmitUiState())
     val state = mutableState.asStateFlow()
     private var generation = 0L
@@ -64,7 +74,8 @@ class ElderPhotoSubmitViewModel(
             try {
                 restorationStore.restore()?.let { (draft, originalCommand) ->
                     if (ticket == generation && dependencies?.scope?.value == restorationScope &&
-                        (originalCommand == null || restorationScope == originalCommand.scope)) {
+                        (originalCommand == null || restorationScope == originalCommand.scope &&
+                            originalCommand.targetId == dependencies?.targetElderId)) {
                         command = originalCommand
                         draftStore = restorationStore
                         mutableState.value = ElderPhotoSubmitUiState(draft,
@@ -133,7 +144,7 @@ class ElderPhotoSubmitViewModel(
         viewModelScope.launch {
             var mayHaveSent = false
             try {
-                val context = command ?: when (val begun = deps.commands.begin(OnlineCommandKind.SUBMIT_PHOTO, null)) {
+                val context = command ?: when (val begun = deps.commands.begin(OnlineCommandKind.SUBMIT_PHOTO, deps.targetElderId)) {
                     is Outcome.Success -> begun.value
                     is Outcome.Failure -> {
                         if (ticket == generation) mutableState.value = current.copy(stage = PhotoStage.NOT_SUBMITTED, error = begun.error)
@@ -141,7 +152,8 @@ class ElderPhotoSubmitViewModel(
                     }
                 }
                 if (ticket != generation || deps.scope.value != scope) return@launch
-                if (context.scope != scope || context.commandKind != OnlineCommandKind.SUBMIT_PHOTO || context.targetId != null) {
+                if (context.scope != scope || context.commandKind != OnlineCommandKind.SUBMIT_PHOTO ||
+                    context.targetId != deps.targetElderId) {
                     mutableState.value = current.copy(stage = PhotoStage.UNAVAILABLE)
                     return@launch
                 }
@@ -153,8 +165,12 @@ class ElderPhotoSubmitViewModel(
                 if (ticket != generation || deps.scope.value != scope) return@launch
                 mutableState.value = when {
                     result.operationId != context.operationId -> current.copy(stage = PhotoStage.AWAITING)
-                    result is OnlineCommandResult.Confirmed && result.value.elderId != scope.userId -> current.copy(stage = PhotoStage.AWAITING)
-                    result is OnlineCommandResult.Confirmed -> current.copy(stage = if (result.cacheState == CacheState.APPLIED) PhotoStage.CONFIRMED else PhotoStage.CONFIRMED_REFRESH)
+                    result is OnlineCommandResult.Confirmed && result.value.elderId != (deps.targetElderId ?: scope.userId) ->
+                        current.copy(stage = PhotoStage.AWAITING)
+                    result is OnlineCommandResult.Confirmed -> current.copy(
+                        stage = if (result.cacheState == CacheState.APPLIED) PhotoStage.CONFIRMED else PhotoStage.CONFIRMED_REFRESH,
+                        submittedPhotoId = result.value.id,
+                    )
                     result is OnlineCommandResult.NotSubmitted -> current.copy(stage = PhotoStage.NOT_SUBMITTED, error = result.error)
                     result is OnlineCommandResult.Rejected -> current.copy(stage = PhotoStage.REJECTED, error = result.error)
                     else -> current.copy(stage = PhotoStage.AWAITING)
@@ -221,6 +237,7 @@ class ElderPhotoSubmitViewModel(
         return when (record.state) {
             OnlineCommandState.CONFIRMED -> if (record.resultRef?.kind == CommandResultKind.PHOTO && record.resultRef.id.isNotBlank()) current.copy(
                 stage = if (record.cacheState == CacheState.APPLIED) PhotoStage.CONFIRMED else PhotoStage.CONFIRMED_REFRESH,
+                submittedPhotoId = record.resultRef.id,
             ) else current.copy(stage = if (current.stage == PhotoStage.CONFIRMED_REFRESH) current.stage else PhotoStage.AWAITING)
             OnlineCommandState.NOT_SUBMITTED -> if (current.stage == PhotoStage.CONFIRMED_REFRESH) current else current.copy(stage = PhotoStage.NOT_SUBMITTED, error = record.error)
             OnlineCommandState.REJECTED -> if (current.stage == PhotoStage.CONFIRMED_REFRESH) current else current.copy(stage = PhotoStage.REJECTED, error = record.error)

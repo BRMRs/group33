@@ -563,9 +563,12 @@ internal class PostgresPairingCodeStore(
             check(old.elderId == value.elderId && old.medicationId == value.medicationId && (!value.active || old.active))
             check(update("""
                 UPDATE reminder_plan SET revision = ?, local_times = CAST(? AS text[]), start_date = ?, end_date = ?,
-                    execution_time_zone_id = ?, active = ?, effective_from = ?, confirmed_at = ? WHERE id = ? AND revision = ?
+                    execution_time_zone_id = ?, active = ?, effective_from = ?, confirmed_at = ?,
+                    recurrence = CAST(? AS jsonb), dosage_by_time = CAST(? AS jsonb)
+                    WHERE id = ? AND revision = ?
             """.trimIndent(), listOf(value.revision, arrayLiteral(value.localTimes), value.startDate, value.endDate,
                 value.executionTimeZoneId, value.active, value.effectiveFromEpochMillis, value.confirmedAtEpochMillis,
+                value.recurrence?.let(mapper::writeValueAsString), value.dosageByTime?.let(mapper::writeValueAsString),
                 UUID.fromString(value.id), expectedRevision)) == 1)
         }
 
@@ -627,14 +630,18 @@ internal class PostgresPairingCodeStore(
 
         override fun insertPlan(value: ReminderPlanView) {
             check(value.revision == 1L && value.active && medication(value.medicationId)?.elderId == value.elderId)
-            check(ReminderPlanInputValidator.validate(ReminderPlanDraft(value.localTimes, value.startDate, value.executionTimeZoneId, value.endDate)).isEmpty())
+            check(ReminderPlanInputValidator.validate(ReminderPlanDraft(
+                value.localTimes, value.startDate, value.executionTimeZoneId, value.endDate, value.recurrence, value.dosageByTime,
+            )).isEmpty())
             update("""
                 INSERT INTO reminder_plan (id, elder_id, medication_id, revision, local_times, start_date, end_date,
-                    execution_time_zone_id, active, effective_from, confirmed_at, initial_receipt_id)
-                SELECT ?, ?, ?, ?, CAST(? AS text[]), ?, ?, ?, ?, ?, ?, initial_receipt_id FROM medication WHERE id = ?
+                    execution_time_zone_id, active, effective_from, confirmed_at, recurrence, dosage_by_time, initial_receipt_id)
+                SELECT ?, ?, ?, ?, CAST(? AS text[]), ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb),
+                    initial_receipt_id FROM medication WHERE id = ?
             """.trimIndent(), listOf(UUID.fromString(value.id), value.elderId, UUID.fromString(value.medicationId), value.revision,
                 arrayLiteral(value.localTimes), value.startDate, value.endDate, value.executionTimeZoneId, value.active,
-                value.effectiveFromEpochMillis, value.confirmedAtEpochMillis, UUID.fromString(value.medicationId)))
+                value.effectiveFromEpochMillis, value.confirmedAtEpochMillis, value.recurrence?.let(mapper::writeValueAsString),
+                value.dosageByTime?.let(mapper::writeValueAsString), UUID.fromString(value.medicationId)))
         }
 
         override fun insertRevision(value: PlanRevisionView) {
@@ -642,12 +649,14 @@ internal class PostgresPairingCodeStore(
             check(value == PlanConfirmationCopies.initialRevision(ConfirmReminderPlanResponse(currentMedication, currentPlan)))
             update("""
                 INSERT INTO reminder_plan_revision (plan_id, revision, elder_id, medication_id, local_times, start_date,
-                    end_date, execution_time_zone_id, active, effective_from, confirmed_at, display_name, dosage_text, instructions)
-                VALUES (?, ?, ?, ?, CAST(? AS text[]), ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    end_date, execution_time_zone_id, active, effective_from, confirmed_at, display_name, dosage_text,
+                    instructions, recurrence, dosage_by_time)
+                VALUES (?, ?, ?, ?, CAST(? AS text[]), ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb))
             """.trimIndent(), listOf(UUID.fromString(value.id), value.revision, value.elderId, UUID.fromString(value.medicationId),
                 arrayLiteral(value.localTimes), value.startDate, value.endDate, value.executionTimeZoneId, value.active,
                 value.effectiveFromEpochMillis, value.confirmedAtEpochMillis, value.medicationSnapshot.displayName,
-                value.medicationSnapshot.dosageText, value.medicationSnapshot.instructions))
+                value.medicationSnapshot.dosageText, value.medicationSnapshot.instructions,
+                value.recurrence?.let(mapper::writeValueAsString), value.dosageByTime?.let(mapper::writeValueAsString)))
         }
 
         override fun medications(elderId: String): List<MedicationView> = query("SELECT * FROM medication WHERE elder_id = ? ORDER BY id", listOf(elderId), ::readMedication)
@@ -663,15 +672,23 @@ internal class PostgresPairingCodeStore(
         private fun readTimes(row: ResultSet): List<String> = row.getArray("local_times").let { values ->
             try { (values.array as Array<*>).map { it as String } } finally { values.free() }
         }
+        private fun readRecurrence(row: ResultSet): PlanRecurrence? = row.getString("recurrence")?.let {
+            mapper.readValue(it, PlanRecurrence::class.java).also { rule -> check(rule.isValid()) }
+        }
+        private fun readTimedDosages(row: ResultSet): Map<String, String>? = row.getString("dosage_by_time")?.let {
+            mapper.readValue(it, object : com.fasterxml.jackson.core.type.TypeReference<Map<String, String>>() {})
+        }
         private fun readMedication(row: ResultSet) = MedicationView(row.getString("id"), row.getString("elder_id"),
             row.getString("display_name"), row.getString("dosage_text"), row.getBoolean("active"), row.getString("instructions"), row.getString("photo_id"))
         private fun readPlan(row: ResultSet) = PlanConfirmationCopies.plan(ReminderPlanView(row.getString("id"), row.getString("elder_id"),
             row.getString("medication_id"), row.getLong("revision"), readTimes(row), row.getString("start_date"), row.getString("execution_time_zone_id"),
-            row.getBoolean("active"), row.getLong("effective_from"), row.getLong("confirmed_at"), row.getString("end_date")))
+            row.getBoolean("active"), row.getLong("effective_from"), row.getLong("confirmed_at"), row.getString("end_date"),
+            readRecurrence(row), readTimedDosages(row)))
         private fun readRevision(row: ResultSet) = PlanConfirmationCopies.revision(PlanRevisionView(row.getString("plan_id"), row.getString("elder_id"),
             row.getString("medication_id"), row.getLong("revision"), readTimes(row), row.getString("start_date"), row.getString("execution_time_zone_id"),
             row.getBoolean("active"), row.getLong("effective_from"), row.getLong("confirmed_at"),
-            MedicationText(row.getString("display_name"), row.getString("dosage_text"), row.getString("instructions")), row.getString("end_date")))
+            MedicationText(row.getString("display_name"), row.getString("dosage_text"), row.getString("instructions")), row.getString("end_date"),
+            readRecurrence(row), readTimedDosages(row)))
 
         override fun photoOperation(key: PhotoUploadKey): PhotoUploadOperation? = query(
             "SELECT * FROM photo_upload_operation WHERE actor_id = ? AND operation_id = ?",
@@ -754,7 +771,7 @@ internal class PostgresPairingCodeStore(
         private fun readPhoto(row: ResultSet) = MedicationPhotoView(row.getString("id"), row.getString("elder_id"),
             row.getString("content_type"), row.getLong("created_at"))
 
-        private companion object { val mapper = jacksonObjectMapper() }
+        private companion object { val mapper = jacksonObjectMapper().omitAbsentPlanRecurrence() }
 
         override fun installationAttempts(id: String) = attempts("INSTALLATION", id)
         override fun addressAttempts(hash: String) = attempts("ADDRESS", hash)

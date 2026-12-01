@@ -1,13 +1,22 @@
 package com.group33.medicationreminder.integration
 
 import android.app.Activity
+import android.app.Instrumentation
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.view.View
 import android.view.ViewGroup
 import android.widget.*
 import androidx.core.content.FileProvider
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.ViewActions
+import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.RootMatchers.isDialog
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.withId
+import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.group33.medicationreminder.BuildConfig
@@ -263,26 +272,82 @@ class ChainOnlineFlowTest {
                 instrumentation.runOnMainSync { photoActivity!!.finish() }
                 instrumentation.removeMonitor(monitor)
             }
-            "caregiver-plan-ui" -> {
+            "caregiver-plan-ui", "caregiver-capture-plan-ui" -> {
                 val b = read(); ready(); val activity = launch()
                 success(s.pairing.refresh()); success(s.photos.refresh(b.getString("elderId")))
                 val relationships = s.pairing.observeRelationships().first { it.access == AccessState.AUTHORIZED }
                 val active = CaregiverContextResolver.resolve(s.auth.observeSession().first(), s.trusted.value,
                     relationships, b.getString("relationshipId")) as CaregiverContextState.Active
                 assertEquals(b.getString("elderId"), active.context.elderId)
+                val ownPhoto = phase == "caregiver-capture-plan-ui"
+                if (ownPhoto) {
+                    val source = File(app.cacheDir, "elder-camera/caregiver-fictional.png").apply { parentFile!!.mkdirs() }
+                    val image = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.CYAN) }
+                    source.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    image.recycle()
+                    val hash = MessageDigest.getInstance("SHA-256").digest(source.readBytes()).joinToString("") { "%02x".format(it) }
+                    val uri = FileProvider.getUriForFile(app, "${app.packageName}.elderphotos", source)
+                    waitUntil {
+                        var clicked = false
+                        instrumentation.runOnMainSync {
+                            val add = activity.findViewById<View>(R.id.caregiver_new_plan)
+                            if (add.isShown) clicked = add.performClick()
+                        }
+                        clicked
+                    }
+                    val picker = instrumentation.addMonitor(IntentFilter(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        addDataType("*/*")
+                    }, Instrumentation.ActivityResult(Activity.RESULT_OK,
+                        Intent().setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)), true)
+                    try {
+                        onView(withText(R.string.c2_photo_source_gallery)).inRoot(isDialog()).perform(ViewActions.click())
+                        assertTrue(instrumentation.checkMonitorHit(picker, 1))
+                    } finally {
+                        instrumentation.removeMonitor(picker)
+                    }
+                    val camera = foreground(ElderPhotoActivity::class.java) as ElderPhotoActivity
+                    lateinit var photoModel: ElderPhotoSubmitViewModel
+                    instrumentation.runOnMainSync {
+                        photoModel = ViewModelProvider(camera)[ElderPhotoSubmitViewModel::class.java]
+                        assertTrue(camera.findViewById<View>(R.id.photo_camera).isShown)
+                        assertTrue(camera.findViewById<View>(R.id.photo_choose).isShown)
+                    }
+                    withTimeout(10_000) { photoModel.state.first { it.stage == PhotoStage.PREVIEW } }
+                    click(camera, R.string.c2_photo_continue)
+                    val uploaded = withTimeout(20_000) {
+                        s.commands.observeCommands().first { rows ->
+                            rows.any { it.commandKind == OnlineCommandKind.SUBMIT_PHOTO &&
+                                it.state == OnlineCommandState.CONFIRMED && it.cacheState == CacheState.APPLIED }
+                        }.single { it.commandKind == OnlineCommandKind.SUBMIT_PHOTO }
+                    }
+                    assertEquals(active.context.elderId, uploaded.targetId)
+                    b.put("photoId", checkNotNull(uploaded.resultRef).id).put("photoHash", hash)
+                }
                 val content = success(s.photos.loadContent(b.getString("photoId")))
                 val hash = content.openStream().use { MessageDigest.getInstance("SHA-256").digest(it.readBytes()) }
                     .joinToString("") { "%02x".format(it) }
                 assertEquals(b.getString("photoHash"), hash)
-                waitUntil {
-                    var exists = false
-                    instrumentation.runOnMainSync { exists = descendants(activity.window.decorView).filterIsInstance<Button>()
-                        .any { it.text == activity.getString(R.string.chain_view_photo_number, 1) } }
-                    exists
+                val nav = activity.findViewById<com.google.android.material.bottomnavigation.BottomNavigationView>(R.id.bottom_navigation)
+                if (!ownPhoto) {
+                    waitUntil {
+                        var exists = false
+                        instrumentation.runOnMainSync {
+                            exists = activity.findViewById<View>(R.id.c2_photo_inbox_notice)?.isShown == true &&
+                                nav.getBadge(R.id.nav_plans)?.number == 1
+                        }
+                        exists
+                    }
+                    instrumentation.runOnMainSync { assertTrue(activity.findViewById<View>(R.id.c2_photo_inbox_notice).performClick()) }
+                    waitUntil {
+                        var opened = false
+                        instrumentation.runOnMainSync {
+                            val image = activity.findViewById<ImageView>(R.id.c2_inbox_photo)
+                            if (image.isShown && image.isClickable && image.drawable != null) opened = image.performClick()
+                        }
+                        opened
+                    }
                 }
-                instrumentation.runOnMainSync { descendants(activity.window.decorView).filterIsInstance<Button>()
-                    .single { it.text == activity.getString(R.string.chain_view_photo_number, 1) }.performClick() }
-                click(activity, R.string.browse_create_plan)
                 waitUntil {
                     var bound = false
                     instrumentation.runOnMainSync {
@@ -292,20 +357,42 @@ class ChainOnlineFlowTest {
                 }
                 instrumentation.runOnMainSync {
                     val editor = descendants(activity.window.decorView).filterIsInstance<PlanEditorView>().single()
-                    val fields = descendants(editor).filterIsInstance<EditText>()
-                    fields[0].setText("Fictional medicine"); fields[1].setText("One demo unit")
+                    editor.findViewById<EditText>(R.id.c2_editor_name).setText("Fictional medicine")
+                    editor.findViewById<EditText>(R.id.c2_editor_course_days).setText("3")
+                    editor.findViewById<EditText>(R.id.c2_editor_daily_doses).setText("1")
+                    editor.findViewById<EditText>(R.id.c2_editor_pills).setText("1")
                     descendants(editor).filterIsInstance<CheckBox>().filter { it.visibility == View.VISIBLE }.forEach { it.isChecked = true }
-                    descendants(editor).filterIsInstance<Button>().single {
-                        it.text == activity.getString(R.string.c2_plan_save) && it.isShown && it.isEnabled
-                    }.performClick()
+                    val save = descendants(editor).filterIsInstance<Button>()
+                        .single { it.text == activity.getString(R.string.c2_plan_save) && it.isShown && it.isEnabled }
+                    assertTrue(save.performClick())
                 }
                 val plans = withTimeout(45_000) { s.plans.observePlans(b.getString("elderId")).first { it.access == AccessState.AUTHORIZED && it.value.isNotEmpty() } }
                 assertEquals(1, plans.value.size)
+                assertEquals("Asia/Shanghai", plans.value.single().executionTimeZoneId)
+                val medicationId = plans.value.single().medicationId
+                val dose = withTimeout(20_000) {
+                    s.plans.observeMedications(b.getString("elderId"))
+                        .first { it.access == AccessState.AUTHORIZED && it.value.any { med -> med.id == medicationId } }
+                        .value.single { it.id == medicationId }.dosageText
+                }
+                assertEquals(activity.getString(R.string.c2_editor_dosage_per_dose, "1"), dose)
                 val record = s.commands.observeCommands().first().single { it.commandKind == OnlineCommandKind.CONFIRM_PLAN }
                 assertEquals(OnlineCommandState.CONFIRMED, record.state)
                 success(s.commands.resume(record.operationId))
                 assertEquals(1, s.plans.observePlans(b.getString("elderId")).first().value.size)
-                write(b.put("planId", plans.value.single().id).put("planOperation", record.operationId)
+                waitUntil {
+                    var returned = false
+                    instrumentation.runOnMainSync {
+                        returned = nav.selectedItemId == R.id.nav_plans && nav.getBadge(R.id.nav_plans) == null &&
+                            activity.findViewById<View>(R.id.caregiver_new_plan).isShown &&
+                            !activity.findViewById<View>(R.id.c2_photo_inbox_screen).isShown &&
+                            descendants(activity.window.decorView).filterIsInstance<PlanEditorView>().none { it.isShown } &&
+                            descendants(activity.window.decorView).filterIsInstance<TextView>()
+                                .any { it.isShown && it.text.contains("Fictional medicine") }
+                    }
+                    returned
+                }
+                write(b.put("planId", plans.value.single().id).put("planOperation", record.operationId).put("doseText", dose)
                     .put("caregiverPid", android.os.Process.myPid()))
                 screenshot(activity, "caregiver-plan")
             }
@@ -330,13 +417,10 @@ class ChainOnlineFlowTest {
                     host!!.state.value.browser.items.any { it.id == b.getString("planId") }
                 }
                 instrumentation.runOnMainSync {
-                    descendants(activity.window.decorView).filterIsInstance<Button>()
-                        .single { it.text.contains("Fictional medicine") }.performClick()
-                }
-                waitUntil { host!!.state.value.browser.details?.plan?.id == b.getString("planId") }
-                instrumentation.runOnMainSync {
-                    assertEquals(activity.getString(R.string.browse_preview_unavailable),
-                        activity.findViewById<TextView>(R.id.plan_preview_status).text.toString())
+                    val row = descendants(activity.window.decorView).filterIsInstance<TextView>()
+                        .single { it.isShown && it.text.contains("Fictional medicine") }
+                    assertFalse(row.isClickable)
+                    assertNull(activity.findViewById<TextView>(R.id.plan_preview_status))
                     assertTrue(descendants(activity.window.decorView).filterIsInstance<PlanEditorView>().none { it.isShown })
                     activity.recreate()
                 }
@@ -346,20 +430,35 @@ class ChainOnlineFlowTest {
                     var selected = false
                     instrumentation.runOnMainSync {
                         host = featureModel(activity as CaregiverHomeActivity)
-                        selected = activity !== previous && host!!.state.value.browser.details?.plan?.id == b.getString("planId") &&
-                            activity.findViewById<TextView>(R.id.plan_details_heading)?.isShown == true
+                        selected = activity !== previous && descendants(activity.window.decorView)
+                            .filterIsInstance<TextView>().any {
+                                it.isShown && !it.isClickable && it.text.contains("Fictional medicine")
+                            }
                     }; selected
                 }
                 waitUntil { !host!!.state.value.busy && host!!.state.value.browser.plans?.isStale == false }
                 instrumentation.waitForIdleSync()
                 screenshot(activity, "caregiver-browser")
-                click(activity, R.string.browse_plan_photo)
-                waitUntil { host!!.state.value.viewed?.metadata?.id == b.getString("photoId") }
                 instrumentation.runOnMainSync {
-                    assertTrue(descendants(activity.window.decorView).filterIsInstance<ImageView>().any { it.isShown && it.drawable != null })
+                    assertTrue(activity.findViewById<View>(R.id.caregiver_new_plan).performClick())
+                }
+                onView(withText(R.string.c2_photo_source_prompt)).inRoot(isDialog()).check(matches(isDisplayed()))
+                onView(withText(R.string.c2_photo_source_no)).inRoot(isDialog()).perform(ViewActions.click())
+                waitUntil {
+                    var readyPhoto = false
+                    instrumentation.runOnMainSync {
+                        val photo = activity.findViewById<ImageView>(R.id.c2_managed_plan_photo)
+                        readyPhoto = photo?.isClickable == true && photo.drawable is android.graphics.drawable.BitmapDrawable
+                    }
+                    readyPhoto
+                }
+                instrumentation.runOnMainSync {
+                    assertTrue(activity.findViewById<View>(R.id.c2_managed_plan_photo).performClick())
                     assertTrue(descendants(activity.window.decorView).filterIsInstance<PlanEditorView>().none { it.isShown })
                 }
                 screenshot(activity, "caregiver-photo")
+                onView(withId(R.id.c2_managed_plan_large_photo)).inRoot(isDialog()).check(matches(isDisplayed()))
+                onView(withText(R.string.c2_manage_plan_close_photo)).inRoot(isDialog()).perform(ViewActions.click())
             }
             "caregiver-navigation" -> {
                 val b = read(); ready()
@@ -406,9 +505,10 @@ class ChainOnlineFlowTest {
                 val activity = launch()
                 val plans = withTimeout(45_000) { s.plans.observePlans(b.getString("elderId")).first { it.access == AccessState.AUTHORIZED && it.value.isNotEmpty() } }
                 assertEquals(b.getString("planId"), plans.value.single().id)
+                val dose = b.optString("doseText", activity.getString(R.string.c2_editor_dosage_per_dose, "1"))
                 waitUntil { var shown = false
                     instrumentation.runOnMainSync { shown = descendants(activity.window.decorView).filterIsInstance<TextView>()
-                        .any { it.text.contains("Fictional medicine") && it.text.contains("One demo unit") && it.text.contains("08:00") }
+                        .any { it.text.contains("Fictional medicine") && it.text.contains(dose) && it.text.contains("08:00") }
                         assertTrue(descendants(activity.window.decorView).filterIsInstance<Button>().none {
                             it.isShown && (it.text == activity.getString(R.string.chain_refresh) ||
                                 it.text == activity.getString(R.string.chain_recover))
@@ -528,6 +628,72 @@ class ChainOnlineFlowTest {
                     assertEquals(before.lastSuccessfulSyncAtEpochMillis, after.lastSuccessfulSyncAtEpochMillis)
                     assertEquals(AuthReadiness.READY, fault.observeSession().first().readiness)
                 } finally { fault.close() }
+            }
+            "caregiver-recurring-plans" -> {
+                val data = read()
+                ready()
+                val zone = java.time.ZoneId.of("Asia/Shanghai")
+                val start = java.time.LocalDate.now(zone).plusDays(8)
+                val elderId = data.getString("elderId")
+                val rules = listOf(
+                    com.group33.shared.contract.PlanRecurrence(weekdays = listOf(start.plusDays(1).dayOfWeek.value)),
+                    com.group33.shared.contract.PlanRecurrence(onDays = 2, offDays = 1),
+                )
+                val ids = rules.mapIndexed { index, rule ->
+                    val request = ConfirmReminderPlanRequest(data.getString("photoId"),
+                        MedicationText("Recurrence fixture ${index + 1}", "One demo unit"),
+                        ReminderPlanDraft(listOf("08:00"), start.toString(), zone.id, start.plusDays(4).toString(), rule),
+                        TimeZoneAcknowledgement(zone.id, true, zone.id, null))
+                    val command = success(s.commands.begin(OnlineCommandKind.CONFIRM_PLAN, elderId))
+                    val result = s.plans.confirm(elderId, request, command)
+                    assertTrue("The recurring plan must return a confirmed receipt", result is OnlineCommandResult.Confirmed)
+                    (result as OnlineCommandResult.Confirmed).value.plan.also { assertEquals(rule, it.recurrence) }.id
+                }
+                write(data.put("recurrenceStart", start.toString()).put("weeklyPlan", ids[0]).put("cyclePlan", ids[1]))
+            }
+            "elder-verify-recurring-plans" -> {
+                val data = read()
+                ready()
+                val elderId = data.getString("elderId")
+                val zone = java.time.ZoneId.of("Asia/Shanghai")
+                val start = java.time.LocalDate.parse(data.getString("recurrenceStart"))
+                val weekly = data.getString("weeklyPlan")
+                val cycle = data.getString("cyclePlan")
+                success(s.photos.refresh(elderId))
+                val plans = s.plans.observePlans(elderId).first().value.associateBy { it.id }
+                assertEquals(listOf(start.plusDays(1).dayOfWeek.value), plans.getValue(weekly).recurrence?.weekdays)
+                assertEquals(2, plans.getValue(cycle).recurrence?.onDays)
+                assertEquals(1, plans.getValue(cycle).recurrence?.offDays)
+                val trusted = checkNotNull(s.trusted.value)
+                val expected = listOf(setOf(cycle), setOf(weekly, cycle), emptySet(), setOf(cycle))
+                expected.forEachIndexed { index, due ->
+                    val day = start.plusDays(index.toLong())
+                    val time = java.time.Clock.fixed(day.atStartOfDay(zone).toInstant(), zone)
+                    val snapshot = success(repository.localElderDoses(trusted, time))
+                    assertTrue(snapshot.hasPlanSnapshot)
+                    assertEquals(due, snapshot.occurrences.filter {
+                        it.key.localDate == day.toString() && it.key.planId in setOf(weekly, cycle)
+                    }.map { it.key.planId }.toSet())
+                }
+            }
+            "elder-verify-timed-doses" -> {
+                val elderId = read().getString("elderId")
+                ready()
+                success(s.photos.refresh(elderId))
+                val plans = s.plans.observePlans(elderId).first().value
+                val plan = plans.single { it.dosageByTime != null }
+                val doses = checkNotNull(plan.dosageByTime)
+                assertEquals(setOf("08:00", "19:00"), doses.keys)
+                assertTrue(doses.getValue("08:00") in setOf("Pills per dose: 1", "每次 1 粒"))
+                assertTrue(doses.getValue("19:00") in setOf("Pills per dose: 2", "每次 2 粒"))
+                val zone = java.time.ZoneId.of(plan.executionTimeZoneId)
+                val day = java.time.LocalDate.now(zone).plusDays(1)
+                val time = java.time.Clock.fixed(day.atStartOfDay(zone).toInstant(), zone)
+                val snapshot = success(repository.localElderDoses(checkNotNull(s.trusted.value), time))
+                assertTrue(snapshot.hasPlanSnapshot)
+                assertEquals(doses, snapshot.occurrences.filter {
+                    it.key.planId == plan.id && it.key.localDate == day.toString()
+                }.associate { it.key.localTime to it.medication.dosageText })
             }
             "caregiver-live-dose-plan" -> {
                 val b = read()
@@ -974,7 +1140,6 @@ class ChainOnlineFlowTest {
                 val followUp = overview.value.followUps.single { it.actionId == helpActionId }
                 assertEquals(com.group33.shared.contract.CaregiverFollowUpState.NEEDS_CONTACT, followUp.state)
                 assertEquals(b.getLong("helpActionAt"), followUp.occurredAtEpochMillis)
-                println("Checking overview dose display")
                 fun hasAcceptedText(): Boolean {
                     var found = false
                     instrumentation.runOnMainSync {
@@ -993,11 +1158,18 @@ class ChainOnlineFlowTest {
                     }
                     return found
                 }
+                println("Checking accepted reports and Help follow-up on Records")
+                nav(activity, R.id.nav_records)
                 click(activity, R.string.dose_records_refresh)
                 waitUntil { hasAcceptedText() && hasNeedsContactText() }
-                println("Checking history dose display")
-                nav(activity, R.id.nav_records)
-                waitUntil { hasAcceptedText() }
+                nav(activity, R.id.nav_plans)
+                waitUntil { !hasAcceptedText() && !hasNeedsContactText() }
+                instrumentation.runOnMainSync {
+                    val removed = listOf(R.string.chain_refresh, R.string.chain_recover, R.string.dose_records_refresh)
+                        .map(activity::getString)
+                    assertTrue(descendants(activity.window.decorView).filterIsInstance<Button>()
+                        .none { it.isShown && it.text.toString() in removed })
+                }
             }
             "elder-revoke" -> {
                 val b = read(); ready(); val activity = launch()
@@ -1024,12 +1196,12 @@ class ChainOnlineFlowTest {
                     instrumentation.runOnMainSync {
                         val editorShown = descendants(activity.window.decorView)
                             .filterIsInstance<PlanEditorView>().any { it.isShown }
-                        val oldTextShown = descendants(activity.window.decorView).filterIsInstance<TextView>()
-                            .any { it.isShown && it.text.contains("Fictional medicine") }
+                        val oldTextPresent = descendants(activity.window.decorView).filterIsInstance<TextView>()
+                            .any { it.text.contains("Fictional medicine") }
                         val elderText = activity.findViewById<TextView>(R.id.current_elder_value).text.toString()
                         val expected = activity.getString(R.string.caregiver_no_current_elder)
-                        clearObservation = "$editorShown:$oldTextShown:${elderText == expected}"
-                        cleared = !editorShown && !oldTextShown && elderText == expected
+                        clearObservation = "$editorShown:$oldTextPresent:${elderText == expected}"
+                        cleared = !editorShown && !oldTextPresent && elderText == expected
                     }
                     if (cleared) break
                     if (android.os.SystemClock.elapsedRealtime() >= clearDeadline) {

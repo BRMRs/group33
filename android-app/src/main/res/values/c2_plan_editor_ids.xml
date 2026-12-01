@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="c2_editor_frequency" type="id" />
+    <item name="c2_frequency_daily" type="id" />
+    <item name="c2_frequency_cycle" type="id" />
+    <item name="c2_frequency_confirm" type="id" />
+    <item name="c2_dose_count_cancel" type="id" />
+    <item name="c2_dose_count_confirm" type="id" />
+    <item name="c2_editor_photo" type="id" />
+    <item name="c2_editor_name" type="id" />
+    <item name="c2_editor_course_days" type="id" />
+    <item name="c2_editor_daily_doses" type="id" />
+    <item name="c2_editor_pills" type="id" />
+    <item name="c2_editor_instructions" type="id" />
+    <item name="c2_editor_times" type="id" />
+    <item name="c2_editor_start_date" type="id" />
+    <item name="c2_editor_end_date" type="id" />
+    <item name="c2_editor_zone" type="id" />
+</resources>

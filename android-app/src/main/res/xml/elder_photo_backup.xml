@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
     <exclude domain="file" path="elder-photos/" />
+    <exclude domain="sharedpref" path="caregiver_photo_triage.xml" />
     <!-- Reminder/outbox state is installation-scoped and must not replay on a restored device. -->
     <exclude domain="database" path="reminders.db" />
     <exclude domain="database" path="reminders.db-shm" />

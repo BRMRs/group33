@@ -80,7 +80,7 @@ class PrivatePhotoDraftStore(context: Context, private val namespace: () -> Stri
                 marker.inputStream().use { properties.load(it) }
                 CommandContext(properties.getProperty("operationId"),
                     RepositoryScope(properties.getProperty("environment"), properties.getProperty("installation"), properties.getProperty("user")),
-                    OnlineCommandKind.SUBMIT_PHOTO, null)
+                    OnlineCommandKind.SUBMIT_PHOTO, properties.getProperty("targetElderId"))
             } else null
             val draft = readDraft(file)
             if (marker.exists()) {
@@ -114,11 +114,28 @@ class PrivatePhotoDraftStore(context: Context, private val namespace: () -> Stri
                     setProperty("environment", command.scope.environmentId)
                     setProperty("installation", command.scope.installationId)
                     setProperty("user", command.scope.userId)
+                    command.targetId?.let { setProperty("targetElderId", it) }
                 }.store(stream, null)
                 stream.fd.sync()
             }
             if (!temporary.renameTo(File(directory, file.name + ".attempted"))) throw IOException("Draft unavailable")
         }
+        }
+    }
+
+    suspend fun clearCompleted(draft: PhotoDraft) {
+        val capturedNamespace = namespace()
+        withContext(Dispatchers.IO) {
+            val directory = directory(capturedNamespace)
+            locks.getOrPut(directory.canonicalPath) { Mutex() }.withLock {
+                val file = File(draft.previewPath)
+                require(file.parentFile?.canonicalFile == directory.canonicalFile)
+                val pointer = File(directory, "current")
+                if (pointer.exists() && pointer.readText() == file.name && pointer.delete()) {
+                    File(directory, "${file.name}.attempted").delete()
+                    file.delete()
+                }
+            }
         }
     }
 

@@ -25,17 +25,18 @@ internal sealed interface PlanConfirmationResult {
 
 /** Initial confirmation transaction shared by the opt-in HTTP and local PostgreSQL adapters. */
 internal class ReminderPlanConfirmationService(private val store: PlanConfirmationStore, private val objects: PhotoObjectStore,
-    private val clock: Clock = Clock.systemUTC()) {
+    private val clock: Clock = Clock.systemUTC(), private val recurrenceEnabled: Boolean = false,
+    private val timedDosesEnabled: Boolean = false) {
     fun confirm(actor: AnonymousUser, elderId: String, operationId: UUID, request: ConfirmReminderPlanRequest): PlanConfirmationResult {
         // Detach the decoded collection before validation, hashing, or waiting for the transaction.
-        val input = request.copy(plan = request.plan.copy(localTimes = request.plan.localTimes.toList()))
+        val input = request.copy(plan = request.plan.detached())
         return safely {
             store.confirmationTransaction { tx ->
                 if (actor.role != UserRole.CAREGIVER) return@confirmationTransaction (
                     if (actor.id == elderId) rejected(PlanConfirmationRejection.ROLE_NOT_ALLOWED) else inaccessible())
                 if (tx.activeRelationship(elderId)?.caregiverId != actor.id) return@confirmationTransaction inaccessible()
                 val key = PlanConfirmationKey(actor.id, operationId)
-                val canonical = input.copy(plan = input.plan.copy(localTimes = input.plan.localTimes.sorted()))
+                val canonical = input.copy(plan = input.plan.canonical())
                 val fingerprint = PairingCodeIssuanceService.hash("${ContractProtocol.CANONICALIZATION_VERSION}:CONFIRM_REMINDER_PLAN:$elderId:" +
                     mapper.writeValueAsString(canonical))
                 val old = tx.confirmationOperation(key)
@@ -66,7 +67,8 @@ internal class ReminderPlanConfirmationService(private val store: PlanConfirmati
                     input.medication.dosageText, true, input.medication.instructions, input.photoId)
                 val draft = input.plan
                 val plan = ReminderPlanView(UUID.randomUUID().toString(), elderId, medication.id, 1L,
-                    canonical.plan.localTimes, draft.startDate, draft.executionTimeZoneId, true, now, now, draft.endDate)
+                    canonical.plan.localTimes, draft.startDate, draft.executionTimeZoneId, true, now, now, draft.endDate,
+                    canonical.plan.recurrence, canonical.plan.dosageByTime)
                 val receipt = PlanConfirmationCopies.receipt(ConfirmReminderPlanResponse(medication, plan))
                 tx.insertMedication(medication)
                 tx.insertPlan(plan)
@@ -95,13 +97,17 @@ internal class ReminderPlanConfirmationService(private val store: PlanConfirmati
     private fun inaccessible() = rejected(PlanConfirmationRejection.RESOURCE_NOT_ACCESSIBLE)
     private fun rejected(reason: PlanConfirmationRejection) = PlanConfirmationResult.Rejected(reason)
 
-    private companion object { val mapper = jacksonObjectMapper() }
+    private companion object { val mapper = jacksonObjectMapper().omitAbsentPlanRecurrence() }
 
     private fun validate(input: ConfirmReminderPlanRequest): List<ConfirmationViolation> = buildList {
         if (input.photoId.isBlank()) add(ConfirmationViolation("photoId", "REQUIRED"))
         if (input.medication.displayName.isBlank()) add(ConfirmationViolation("medication.displayName", "REQUIRED"))
         if (input.medication.dosageText.isBlank()) add(ConfirmationViolation("medication.dosageText", "REQUIRED"))
         addAll(ReminderPlanInputValidator.validate(input.plan).map { ConfirmationViolation(it.field, it.failure.name) })
+        if (input.plan.recurrence != null && !recurrenceEnabled)
+            add(ConfirmationViolation("plan.recurrence", "RECURRENCE_UNAVAILABLE"))
+        if (input.plan.dosageByTime != null && !timedDosesEnabled)
+            add(ConfirmationViolation("plan.dosageByTime", "TIMED_DOSES_UNAVAILABLE"))
         val ack = input.timeZoneAcknowledgement
         if (ack.executionTimeZoneId != input.plan.executionTimeZoneId) add(ConfirmationViolation("timeZoneAcknowledgement.executionTimeZoneId", "EXECUTION_ZONE_MISMATCH"))
         val knownZones = ZoneId.getAvailableZoneIds()

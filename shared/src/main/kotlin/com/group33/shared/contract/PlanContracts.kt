@@ -1,5 +1,7 @@
 package com.group33.shared.contract
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -24,12 +26,15 @@ data class MedicationView(
     val photoId: String? = null,
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class ReminderPlanDraft(
     val localTimes: List<String>,
     val startDate: String,
     val executionTimeZoneId: String,
     val endDate: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val recurrence: PlanRecurrence? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val dosageByTime: Map<String, String>? = null,
 )
 
 @Serializable
@@ -48,6 +53,7 @@ data class ConfirmReminderPlanRequest(
     val timeZoneAcknowledgement: TimeZoneAcknowledgement,
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class ReminderPlanView(
     val id: String,
@@ -61,9 +67,12 @@ data class ReminderPlanView(
     val effectiveFromEpochMillis: Long,
     val confirmedAtEpochMillis: Long,
     val endDate: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val recurrence: PlanRecurrence? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val dosageByTime: Map<String, String>? = null,
 )
 
 /** Flat wire shape, not an embedded current plan: a revision retains its own text. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class PlanRevisionView(
     val id: String,
@@ -78,7 +87,13 @@ data class PlanRevisionView(
     val confirmedAtEpochMillis: Long,
     val medicationSnapshot: MedicationText,
     val endDate: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val recurrence: PlanRecurrence? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val dosageByTime: Map<String, String>? = null,
 )
+
+/** A timed schedule must specify one dosage for every nominal reminder time. */
+fun Map<String, String>.matchesReminderTimes(localTimes: List<String>): Boolean =
+    localTimes.isNotEmpty() && keys == localTimes.toSet() && values.none { it.isNullOrBlank() }
 
 @Serializable
 data class ConfirmReminderPlanResponse(val medication: MedicationView, val plan: ReminderPlanView)

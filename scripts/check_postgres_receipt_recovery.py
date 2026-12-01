@@ -61,7 +61,7 @@ def run_checks(output, env=None):
         PHOTO_OBJECT_ROOT=str(objects))
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     result = dict(passed=False, real_server=True, real_postgres=True, memory_store=False,
-                  schema_fixture='isolated existing V1-V11 SQL; no managed rollout claimed', checks=[])
+                  schema_fixture='isolated versioned release SQL; no managed rollout claimed', checks=[])
     process = None; processes = []; schema_created = False; proxy = None; proxy_thread = None
     def check(label, condition):
         result['checks'].append(dict(check=label, passed=bool(condition)))
@@ -118,7 +118,11 @@ def run_checks(output, env=None):
         sql('CREATE SCHEMA ' + schema, scoped=False); schema_created = True
         migrations = sorted((ROOT / 'server/src/schemaMigration/resources/db/migration').glob('V*__*.sql'),
                             key=lambda f: int(f.name.split('__')[0][1:]))
-        check('fixture-uses-existing-eleven-migrations', [int(f.name.split('__')[0][1:]) for f in migrations] == list(range(1, 12)))
+        versions = [int(f.name.split('__')[0][1:]) for f in migrations]
+        release_history = ROOT / 'server/src/main/resources/db/runtime-schema-history.tsv'
+        expected = [line.split('\t')[1] for line in release_history.read_text().splitlines()]
+        check('fixture-uses-contiguous-release-migrations',
+              [file.name for file in migrations] == expected and versions == list(range(1, len(expected) + 1)))
         sql('BEGIN;\n' + '\n'.join(f.read_text() for f in migrations) + '\nCOMMIT;')
         base = start('before-restart'); first_pid = process.pid
         elder = call('elder-login', 201, base, 'POST', '/api/v1/auth/anonymous',

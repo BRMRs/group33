@@ -20,9 +20,6 @@ import kotlinx.coroutines.launch
 enum class PlanBrowserMessage { SELECT_ELDER, LOADING, ACCESS_UNKNOWN, REVOKED, UNAVAILABLE, NO_LOCAL_DATA, EMPTY, RESULTS }
 enum class PlanPreviewMessage { SELECT_ELDER, LOADING, ACCESS_UNKNOWN, REVOKED, UNAVAILABLE, NO_LOCAL_DATA, WAITING_FOR_MATCHING_PLANS, EMPTY, RESULTS }
 
-/** Confirmed records only; photoId is a reference, not permission to load photo bytes. */
-data class PlanDetails(val plan: ReminderPlanView, val medication: MedicationView?)
-
 data class PlanBrowserState(
     val scope: RepositoryScope? = null,
     val elderId: String? = null,
@@ -33,12 +30,8 @@ data class PlanBrowserState(
     val access: AccessState = AccessState.UNKNOWN,
     val loading: Boolean = false,
     val observationFailed: Boolean = false,
-    val selectedPlanId: String? = null,
 ) {
     val items: List<ReminderPlanView> get() = plans?.takeIf { it.hasLocalData }?.value.orEmpty()
-    val details: PlanDetails? get() = items.find { it.id == selectedPlanId }?.let { plan ->
-        PlanDetails(plan, medications?.takeIf { it.hasLocalData }?.value?.find { it.id == plan.medicationId })
-    }
     // Separate collections can emit at different times. Do not attach old-revision candidates to a new plan.
     val candidates: List<PlanPreview> get() = preview?.takeIf { it.hasLocalData }?.value.orEmpty().filter { candidate ->
         items.any { it.id == candidate.occurrence.planId && it.revision == candidate.planRevision && it.active }
@@ -110,11 +103,6 @@ class PlanBrowserViewModel : ViewModel() {
         mutableState.value = PlanBrowserState()
     }
 
-    @MainThread
-    fun selectPlan(id: String?) {
-        mutableState.value = state.value.copy(selectedPlanId = id?.takeIf { key -> state.value.items.any { it.id == key } })
-    }
-
     /** Reopen observations, not a network refresh or a retry of a save operation. */
     @MainThread
     fun retryObservation() {
@@ -164,10 +152,7 @@ class PlanBrowserViewModel : ViewModel() {
                                 !date.isAfter(LocalDate.parse(current.range.throughDate))
                         })
                         mutableState.value = PlanBrowserState(current.scope, current.elderId, current.range,
-                            plans, medications, preview, AccessState.AUTHORIZED,
-                            selectedPlanId = state.value.selectedPlanId?.takeIf { id ->
-                                plans.hasLocalData && plans.value.any { it.id == id }
-                            })
+                            plans, medications, preview, AccessState.AUTHORIZED)
                     }
                 }
                 if (!emitted && token === generation) failObservation()
