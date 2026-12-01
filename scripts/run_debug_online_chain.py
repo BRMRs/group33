@@ -80,6 +80,7 @@ def main():
                         help='Record Taken with Elder connectivity disabled, then prove process/network recovery uploads the same action')
     parser.add_argument('--reset-test-apps', action='store_true', help='Clear only these two fictional emulator app installations')
     parser.add_argument('--variant', default='debug', help='Android build variant, e.g. debug or releaseAcceptance')
+    parser.add_argument('--real-clock', action='store_true', help='Use the deployed Server wall clock; wait for real due/snooze times')
     args = parser.parse_args()
     args.dose_upload = args.dose_upload or args.offline_action_recovery
     args.live_dose = args.live_dose or args.dose_upload
@@ -91,7 +92,7 @@ def main():
     acceptance_clock = Path(acceptance_clock).resolve() if acceptance_clock else None
 
     def run(serial, *command, data=None, required=True):
-        p = subprocess.run([adb, '-s', serial, *command], input=data, capture_output=True, timeout=220 if args.live_dose else 120)
+        p = subprocess.run([adb, '-s', serial, *command], input=data, capture_output=True, timeout=2400 if args.real_clock else (220 if args.live_dose else 120))
         if p.returncode and required:
             raise RuntimeError('Emulator command failed (no private bridge values printed)')
         return p.stdout
@@ -162,7 +163,8 @@ def main():
         output = run(serial, 'shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
                      PKG + '.integration.ChainOnlineFlowTest#realOnlinePhase', '-e', 'chainPhase', phase,
                      '-e', 'doseUpload', str(args.dose_upload).lower(), '-e', 'offlineActionRecovery',
-                     str(args.offline_action_recovery).lower(), TEST)
+                     str(args.offline_action_recovery).lower(), '-e', 'realClock',
+                     str(args.real_clock).lower(), TEST)
         if phase in {'elder-live-dose', 'elder-live-snooze-help'} and args.offline_action_recovery:
             # Instrumentation remains reachable over adb while Android networking is disabled.
             # Kill the old process before restoring connectivity so only cold-start recovery can sync.
