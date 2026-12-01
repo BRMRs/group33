@@ -1,0 +1,30 @@
+<resources>
+    <string name="c3_preview_banner">UI preview · fictional data · no real pairing</string>
+    <string name="c3_preview_debug">Debug</string>
+    <string name="c3_preview_mixed">Mixed medication states · visual preview only</string>
+    <string name="c3_preview_settings_unavailable">Settings selection is not connected in this UI-only preview. Elder B is available in the Debug menu.</string>
+    <string name="c3_preview_long_elder">Sample elder with a deliberately long name for wrapping</string>
+    <string name="c3_preview_elder_a">Sample elder A</string>
+    <string name="c3_preview_elder_b">Sample elder B</string>
+    <string name="c3_preview_medication">Sample medication %1$d</string>
+    <string name="c3_preview_long_medication">Sample medication with a deliberately long name to check wrapping %1$d</string>
+    <string name="c3_preview_other_page">This preview only covers Records. Use the scenario menu to change context.</string>
+    <string-array name="c3_records_preview_scenarios">
+        <item>01 · No elder paired</item>
+        <item>02 · Choose an elder</item>
+        <item>03 · Context unavailable</item>
+        <item>04 · First load</item>
+        <item>05 · No confirmed records</item>
+        <item>06 · Confirmed records</item>
+        <item>07 · Refreshing with saved records</item>
+        <item>08 · Needs contact</item>
+        <item>09 · Saved data is stale</item>
+        <item>10 · Refresh failed; records retained</item>
+        <item>11 · No available data</item>
+        <item>12 · Access revoked; records cleared</item>
+        <item>13 · Long names and scrolling</item>
+        <item>14 · Switch to elder B</item>
+        <item>15 · Needs contact; no confirmed doses</item>
+        <item>16 · Mixed medication states (visual only)</item>
+    </string-array>
+</resources>

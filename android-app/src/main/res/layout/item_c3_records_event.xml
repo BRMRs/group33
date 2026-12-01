@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/c3_record_row"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="top"
+    android:padding="@dimen/c3_records_row_padding">
+    <LinearLayout
+        android:id="@+id/c3_record_details"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+        <TextView
+            android:id="@+id/c3_record_medication"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:importantForAccessibility="no"
+            android:textColor="@color/c3_records_text"
+            android:textStyle="bold"
+            android:textSize="18sp" />
+        <TextView
+            android:id="@+id/c3_record_time"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:importantForAccessibility="no"
+            android:textColor="@color/c3_records_supporting"
+            android:textSize="@dimen/c3_records_supporting_size" />
+    </LinearLayout>
+    <TextView
+        android:id="@+id/c3_record_status"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:background="@drawable/c3_records_taken_background"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:drawablePadding="4dp"
+        android:gravity="center_vertical"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp"
+        android:importantForAccessibility="no"
+        android:text="@string/c3_records_taken"
+        android:textColor="@color/c3_records_taken_text"
+        android:textSize="@dimen/c3_records_body" />
+</LinearLayout>

@@ -291,7 +291,11 @@ internal class OnlineFeatureContent private constructor(
         planTimeZoneButton?.isVisible = settings && active != null
         if (active != null) planTimeZoneButton?.text =
             activity.getString(R.string.c2_settings_plan_zone_value, planTimeZones.zoneFor(active))
-        if (role == UserRole.CAREGIVER) status.isVisible = !plans
+        if (role == UserRole.CAREGIVER) {
+            status.isVisible = !plans && (!records || state.busy || state.message != R.string.chain_ready)
+            status.setTextColor(ContextCompat.getColor(activity,
+                if (records) R.color.c3_records_supporting else R.color.group33_text_primary))
+        }
         identity.visibility = if (settings) View.VISIBLE else View.GONE
         dosePanel?.show(active.takeIf { records }, elder)
         identity.text = activity.getString(if (role == UserRole.ELDER) R.string.chain_elder_identity else R.string.chain_caregiver_identity, user.displayName)
@@ -358,9 +362,9 @@ internal class OnlineFeatureContent private constructor(
         }
         if (!showingPhotoInbox) hidePhotoInbox()
         val managingPlans = role == UserRole.CAREGIVER && plans && active != null && inbox == null && !editing
-        pageContainer?.setCardBackgroundColor(if (managingPlans) android.graphics.Color.TRANSPARENT
+        pageContainer?.setCardBackgroundColor(if (managingPlans || records) android.graphics.Color.TRANSPARENT
             else ContextCompat.getColor(activity, R.color.group33_surface))
-        val inset = if (managingPlans) 0 else pagePadding
+        val inset = if (managingPlans || records) 0 else pagePadding
         pageContent?.setPadding(inset, inset, inset, inset)
         pageContainer?.isVisible = !showingPhotoInbox && (!planOverview || data.childCount > 0)
         planEmptyState?.isVisible = planOverview && canManage && state.browser.plans?.hasLocalData == true &&

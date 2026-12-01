@@ -1144,9 +1144,13 @@ class ChainOnlineFlowTest {
                     var found = false
                     instrumentation.runOnMainSync {
                         val expected = activity.getString(R.string.dose_records_taken, "Live reminder fixture",
-                            activity.caregiverInstant(b.getLong("localTakenAt")))
-                        found = descendants(activity.window.decorView).filterIsInstance<TextView>()
-                            .any { it.isShown && it.text.contains(expected) }
+                            activity.caregiverInstant(b.getLong("localTakenAt"), minutePrecision = true))
+                        found = descendants(activity.window.decorView).any { row ->
+                            row.isShown && row.id == R.id.c3_record_row && row.contentDescription == expected &&
+                                row.findViewById<TextView>(R.id.c3_record_medication).text.toString() == "Live reminder fixture" &&
+                                row.findViewById<TextView>(R.id.c3_record_time).text.toString() == activity.caregiverInstant(b.getLong("localTakenAt"), minutePrecision = true) &&
+                                row.findViewById<TextView>(R.id.c3_record_status).text.toString() == activity.getString(R.string.c3_records_taken)
+                        }
                     }
                     return found
                 }
@@ -1154,7 +1158,7 @@ class ChainOnlineFlowTest {
                     var found = false
                     instrumentation.runOnMainSync {
                         found = descendants(activity.window.decorView).filterIsInstance<TextView>()
-                            .any { it.isShown && it.text.contains(activity.getString(R.string.c3_needs_contact)) }
+                            .any { it.isShown && it.text.contains(activity.getString(R.string.c3_records_contact)) }
                     }
                     return found
                 }

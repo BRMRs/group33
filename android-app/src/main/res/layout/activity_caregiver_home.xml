@@ -100,6 +100,8 @@
                 android:orientation="vertical"
                 android:padding="@dimen/group33_screen_padding">
 
+                <include android:id="@+id/c3_records_section" layout="@layout/view_c3_records_header" />
+
                 <TextView
                     android:id="@+id/page_title"
                     android:layout_width="match_parent"
