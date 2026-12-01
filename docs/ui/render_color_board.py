@@ -73,10 +73,10 @@ def main():
     box(1266, 36, 270, 48, c('navigation_selected'), 24)
     text(1401, 59, '待审批 · PROPOSAL', 18, c('action'), anchor='mm')
     text(64, 111, '温暖的橙，清楚的照护。', 48, bold=True)
-    text(64, 184, '奶油橙底色 / 白色卡片 / 深橙操作     ·     2026-12-02  r1', 22, c('text_secondary'))
+    text(64, 184, '奶油橙底色 / 轻分区 / 深橙操作     ·     2026-12-02  r2', 22, c('text_secondary'))
 
     swatches = [('action', '主操作'), ('brand_accent', '品牌强调'), ('background', '页面底色'),
-                ('surface', '卡片表面'), ('navigation_selected', '选中背景'),
+                ('surface_card', '分区表面'), ('navigation_selected', '选中背景'),
                 ('text_primary', '主要文字'), ('text_secondary', '辅助文字'), ('outline_control', '控件边界')]
     for index, (name, label) in enumerate(swatches):
         x = 64 + index % 4 * 374
@@ -107,28 +107,31 @@ def main():
     image.paste(logo, (416 - logo.width // 2, 847), logo)
     text(416, 989, 'MedKin', 44, bold=True, anchor='mt')
     text(416, 1061, '欢迎使用', 23, c('text_secondary'), anchor='mt')
-    box(188, 1143, 456, 72, c('action'), 16)
+    box(244, 1143, 344, 72, c('action'), 16)
     text(416, 1179, '本机号码一键登录', 25, c('surface'), bold=True, anchor='mm')
     text(416, 1266, '其他登录方式', 22, c('action'), anchor='mm')
     line(252, 1336, 328)
     text(416, 1381, '亮橙作强调，深橙保证白字可读', 18, c('text_secondary'), anchor='mm')
 
     text(872, 802, '设置', 32, bold=True)
-    box(864, 869, 640, 118, c('surface'), 20, c('outline_subtle'))
+    box(864, 869, 640, 118, c('background'), 0)
     box(886, 894, 68, 68, c('navigation_selected'), 34)
     text(920, 928, '照', 27, c('action'), bold=True, anchor='mm')
+    line(864, 991, 640)
     text(976, 884, '账户身份', 17, c('text_secondary'))
     text(976, 919, '照护者 · 示例账户', 24, bold=True)
-    box(864, 1011, 640, 114, c('surface'), 20, c('outline_subtle'))
+    box(864, 1011, 640, 114, c('background'), 0)
+    line(864, 1129, 640)
     text(888, 1028, '语言', 17, c('text_secondary'))
     text(888, 1064, '简体中文', 24, bold=True)
     text(1468, 1071, '›', 30, c('action'), anchor='mm')
-    box(864, 1149, 640, 170, c('surface'), 20, c('outline_subtle'))
+    box(864, 1149, 640, 170, c('background'), 0)
+    line(864, 1323, 640)
     text(888, 1171, '当前长者', 17, c('text_secondary'))
-    box(888, 1215, 592, 74, c('surface'), 12, c('outline_control'))
+    box(888, 1215, 592, 74, c('background'), 12, c('outline_control'))
     text(910, 1234, '示例长者', 23)
     draw.line((1439, 1248, 1448, 1257, 1457, 1248), fill=c('action'), width=3)
-    box(864, 1343, 640, 140, c('surface'), 20, c('outline_subtle'))
+    box(864, 1343, 640, 140, c('background'), 0)
     text(888, 1362, '配对状态', 20, bold=True)
     box(888, 1405, 260, 48, c('warning_background'), 24)
     text(1018, 1429, '等待长者同意', 19, c('warning'), anchor='mm')

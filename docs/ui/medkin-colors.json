@@ -1,13 +1,13 @@
 {
   "status": "proposal-pending-user-and-team-review",
-  "version": "2026-12-02-r1",
+  "version": "2026-12-02-r2",
   "colors": {
     "group33_action": "#A74713",
     "group33_action_pressed": "#83350D",
     "group33_brand_accent": "#FFAB5C",
     "group33_background": "#FFF3E8",
     "group33_surface": "#FFFFFF",
-    "group33_surface_card": "#FFFFFF",
+    "group33_surface_card": "#FFF3E8",
     "group33_navigation_selected": "#FFE1C7",
     "group33_text_primary": "#30251F",
     "group33_text_secondary": "#67564B",
