@@ -13,17 +13,17 @@
         <item>01 · No elder paired</item>
         <item>02 · Choose an elder</item>
         <item>03 · Context unavailable</item>
-        <item>04 · First load</item>
+        <item>04 · First load → failure → retry to recover</item>
         <item>05 · No confirmed records</item>
         <item>06 · Confirmed records</item>
         <item>07 · Refreshing with saved records</item>
-        <item>08 · Needs contact</item>
+        <item>08 · Contact + saved records → failure → retry</item>
         <item>09 · Saved data is stale</item>
         <item>10 · Refresh failed; records retained</item>
         <item>11 · No available data</item>
         <item>12 · Access revoked; records cleared</item>
         <item>13 · Long names and scrolling</item>
-        <item>14 · Switch to elder B</item>
+        <item>14 · Elder A → loading → elder B (simulated)</item>
         <item>15 · Needs contact; no confirmed doses</item>
         <item>16 · Mixed medication states (visual only)</item>
     </string-array>

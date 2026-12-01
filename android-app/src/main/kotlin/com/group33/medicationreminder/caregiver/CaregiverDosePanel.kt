@@ -110,7 +110,6 @@ internal class CaregiverDosePanel(
         val state = overview?.state?.value ?: return
         val historical = history?.state?.value ?: return
         refresh.isEnabled = !state.isRefreshing
-        progress.isVisible = state.isRefreshing
         val cache = state.overview
         val accepted = confirmedTakenRecords(historical.events)
         val authorized = state.access == AccessState.AUTHORIZED && cache?.access == AccessState.AUTHORIZED
@@ -120,23 +119,26 @@ internal class CaregiverDosePanel(
             uiContext.caregiverInstant(it, minutePrecision = true)) }.orEmpty()
         val followUps = cache?.value?.followUps.orEmpty()
         val hasLocalData = cache?.hasLocalData == true || followUps.isNotEmpty()
+        val visibleRows = if (authorized && hasLocalData) accepted else emptyList()
+        progress.isVisible = state.isRefreshing && visibleRows.isNotEmpty()
         result.text = when {
             !authorized || !hasLocalData -> uiContext.getString(
-                if (state.isRefreshing || state.isLoading) R.string.dose_records_loading else R.string.dose_records_unavailable)
+                if (state.isRefreshing || state.isLoading) R.string.c3_records_loading else R.string.dose_records_unavailable)
+            accepted.isEmpty() && (state.isRefreshing || state.isLoading) -> uiContext.getString(R.string.c3_records_loading)
             accepted.isEmpty() -> uiContext.getString(R.string.dose_records_empty)
             else -> ""
         }
         result.isVisible = result.text.isNotEmpty()
         contact.isVisible = authorized && followUps.isNotEmpty()
         stale.isVisible = authorized && state.isStale
-        val visibleRows = if (authorized && hasLocalData) accepted else emptyList()
         val nextRows = visibleRows.map { it.occurrence to formatTaken(it) }
         // Refresh feedback must not replace unchanged event views or their accessibility focus.
         if (nextRows != renderedRows) {
             rows.removeAllViews()
             visibleRows.forEach { event ->
                 rows.addRecordsRow(event.medicationSnapshot.displayName,
-                    uiContext.caregiverInstant(checkNotNull(event.serverAcceptedTakenAtEpochMillis), minutePrecision = true),
+                    uiContext.getString(R.string.c3_records_report_time,
+                        uiContext.caregiverInstant(checkNotNull(event.serverAcceptedTakenAtEpochMillis), minutePrecision = true)),
                     formatTaken(event))
             }
             renderedRows = nextRows
@@ -145,7 +147,7 @@ internal class CaregiverDosePanel(
     }
 
     private fun formatTaken(event: DoseEventState): String =
-        uiContext.getString(R.string.dose_records_taken, event.medicationSnapshot.displayName,
+        uiContext.getString(R.string.c3_records_taken_accessibility, event.medicationSnapshot.displayName,
             uiContext.caregiverInstant(checkNotNull(event.serverAcceptedTakenAtEpochMillis), minutePrecision = true))
 
     fun clear() {

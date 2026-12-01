@@ -16,6 +16,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.appcompat.widget.PopupMenu
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.group33.medicationreminder.R
 import com.group33.medicationreminder.core.data.contract.*
@@ -26,7 +27,9 @@ import com.group33.shared.model.User
 import com.group33.shared.model.UserRole
 import java.time.Instant
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 
@@ -46,6 +49,7 @@ internal class CaregiverRecordsPreview(private val activity: CaregiverNavigation
     private val scope = RepositoryScope("ui-preview", "fictional-install", "fictional-caregiver")
     private var panel: CaregiverDosePanel? = null
     private var selected = -1
+    private var sceneJob: Job? = null
     private val now = Instant.parse("2026-12-01T00:00:00Z").toEpochMilli()
 
     fun install() {
@@ -123,9 +127,11 @@ internal class CaregiverRecordsPreview(private val activity: CaregiverNavigation
     }
 
     private fun show(index: Int) {
-        if (selected == index) return
+        if (selected == index && index !in setOf(3, 7, 13)) return
+        sceneJob?.cancel()
         selected = index
         panel?.clear()
+        panel = null
         binding.featureContent.removeAllViews()
         binding.caregiverScroll.scrollTo(0, 0)
         val header = binding.c3RecordsSection
@@ -147,9 +153,8 @@ internal class CaregiverRecordsPreview(private val activity: CaregiverNavigation
         }
         header.c3RecordsEmptyTitle.setText(title)
         header.c3RecordsEmptyMessage.setText(message)
-        val elder = User(if (index == 13) "elder-b" else "elder-a", uiContext.getString(when {
+        val elder = User("elder-a", uiContext.getString(when {
             activity.intent.getBooleanExtra("C3_PREVIEW_LONG_NAME", false) -> R.string.c3_preview_long_elder
-            index == 13 -> R.string.c3_preview_elder_b
             else -> R.string.c3_preview_elder_a
         }), UserRole.ELDER)
         header.c3RecordsElder.text = if (hasElder) elder.displayName else ""
@@ -165,7 +170,19 @@ internal class CaregiverRecordsPreview(private val activity: CaregiverNavigation
             showMixedRows(host)
             return
         }
-        val fixtures = Fixtures(index, elder)
+        attachPanel(host, Fixtures(index, elder), elder)
+        if (index == 13) sceneJob = activity.lifecycleScope.launch {
+            delay(2_500)
+            panel?.clear()
+            host.removeAllViews()
+            val nextElder = User("elder-b", uiContext.getString(R.string.c3_preview_elder_b), UserRole.ELDER)
+            header.c3RecordsElder.text = nextElder.displayName
+            header.c3RecordsElder.contentDescription = uiContext.getString(R.string.c3_records_elder, nextElder.displayName)
+            attachPanel(host, Fixtures(index, nextElder), nextElder)
+        }
+    }
+
+    private fun attachPanel(host: LinearLayout, fixtures: Fixtures, elder: UserView) {
         panel = CaregiverDosePanel(activity, host, fixtures, fixtures).also {
             it.show(CaregiverElderContext(scope, 1, "preview-${elder.id}", elder.id, elder.displayName), elder)
         }
@@ -201,42 +218,68 @@ internal class CaregiverRecordsPreview(private val activity: CaregiverNavigation
 
     private inner class Fixtures(private val scene: Int, private val elder: UserView) :
         CaregiverDashboardRepository, DoseEventRepository {
-        private val available = scene !in listOf(3, 10, 11)
-        private val access = when (scene) { 3, 10 -> AccessState.UNKNOWN; 11 -> AccessState.REVOKED; else -> AccessState.AUTHORIZED }
+        private val loadingElderB = scene == 13 && elder.id == "elder-b"
+        private val available = scene !in listOf(3, 10, 11) && !loadingElderB
+        private val access = when {
+            scene == 3 || scene == 10 || loadingElderB -> AccessState.UNKNOWN
+            scene == 11 -> AccessState.REVOKED
+            else -> AccessState.AUTHORIZED
+        }
         private val records = when (scene) {
-            3, 4, 10, 11, 14 -> emptyList()
+            4, 10, 11, 14 -> emptyList()
             12 -> (1..20).map { event(it, true) }
-            13 -> listOf(event(21))
+            13 -> if (loadingElderB) listOf(event(21)) else (1..3).map { event(it) }
             5 -> (1..8).map { event(it, it == 2 || it == 6) }
             else -> (1..3).map { event(it) }
         }
         private val contacts = if (scene == 7 || scene == 14) listOf(CaregiverFollowUpView(
             "00000000-0000-0000-0000-000000000001", "preview-group", elder.id,
             listOf("preview-event"), now, now)) else emptyList()
-        private val overview = MutableStateFlow(Cached(ElderOverview(elder, emptyList(), records, null, contacts),
+        private val overview = MutableStateFlow(Cached(ElderOverview(elder, emptyList(), records, null,
+            if (scene == 7) emptyList() else contacts),
             available, if (available && !activity.intent.getBooleanExtra("C3_PREVIEW_NO_SYNC_TIME", false)) now else null, scene == 8, access))
+        private val eventCache = MutableStateFlow(Cached(records, available, if (available) now else null, scene == 8, access))
 
         override fun observeOverview(elderId: String, range: LocalDateRange) = overview
-        override fun observeEvents(elderId: String, range: LocalDateRange) = flowOf(
-            Cached(records, available, if (available) now else null, scene == 8, access))
+        override fun observeEvents(elderId: String, range: LocalDateRange) = eventCache
         override fun observeLocalAction(actionId: String) = flowOf<LocalActionReceipt?>(null)
         override suspend fun recordAction(occurrence: OccurrenceKey, kind: DoseActionKind): Outcome<LocalActionReceipt> =
             error("Read-only UI preview")
         override suspend fun retryAction(actionId: String): Outcome<RetryQueued> = error("Read-only UI preview")
         private var refreshCalls = 0
         override suspend fun refresh(elderId: String, range: LocalDateRange): Outcome<SyncSummary> {
-            if (scene == 3 || scene == 6) awaitCancellation()
+            val attempt = refreshCalls++
+            if (scene == 6) awaitCancellation()
+            if (scene == 3 || scene == 7) {
+                delay(if (attempt == 0) 2_500 else 1_200)
+                if (attempt == 0) {
+                    if (scene == 7) overview.value = overview.value.copy(
+                        value = overview.value.value.copy(followUps = contacts), isStale = true)
+                    return Outcome.Failure(RepositoryError.Local(LocalFailureCode.OFFLINE))
+                }
+                publishFresh(now + 60_000)
+            } else if (loadingElderB) {
+                delay(1_800)
+                publishFresh(now + 180_000)
+            }
             if (scene == 9 || scene == 10) {
-                if (refreshCalls++ > 0) delay(650)
+                if (attempt > 0) delay(650)
                 return Outcome.Failure(RepositoryError.Local(LocalFailureCode.OFFLINE))
             }
-            if (refreshCalls++ > 0) {
+            if (attempt > 0 && scene !in setOf(3, 7) && !loadingElderB) {
                 delay(650)
                 overview.value = overview.value.copy(
                     isStale = activity.intent.getBooleanExtra("C3_PREVIEW_KEEP_STALE", false),
                     lastSuccessfulSyncAtEpochMillis = if (activity.intent.getBooleanExtra("C3_PREVIEW_NO_SYNC_TIME", false)) null else now + 60_000)
             }
             return Outcome.Success(SyncSummary(scope, elder.id, SyncCompletion.COMPLETE, now, null))
+        }
+
+        private fun publishFresh(timestamp: Long) {
+            val stamp = timestamp.takeUnless { activity.intent.getBooleanExtra("C3_PREVIEW_NO_SYNC_TIME", false) }
+            eventCache.value = Cached(records, true, stamp, false, AccessState.AUTHORIZED)
+            overview.value = overview.value.copy(hasLocalData = true, access = AccessState.AUTHORIZED,
+                isStale = false, lastSuccessfulSyncAtEpochMillis = stamp)
         }
 
         private fun event(index: Int, longName: Boolean = false): DoseEventState {
@@ -250,7 +293,7 @@ internal class CaregiverRecordsPreview(private val activity: CaregiverNavigation
         }
     }
 
-    fun close() { panel?.clear() }
+    fun close() { sceneJob?.cancel(); panel?.clear() }
     private fun color(id: Int) = ContextCompat.getColor(uiContext, id)
     private fun dp(value: Int) = (value * uiContext.resources.displayMetrics.density).toInt()
 }

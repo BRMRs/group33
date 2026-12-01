@@ -26,6 +26,8 @@
     <string name="c3_records_confirmed">Confirmed medication records</string>
     <string name="c3_records_taken">Taken</string>
     <string name="c3_records_last_sync">Last successful sync: %1$s</string>
+    <string name="c3_records_loading">Loading medication records…</string>
+    <string name="c3_records_taken_accessibility">%1$s. Taken. Confirmed report time: %2$s</string>
     <string name="c3_records_report_time">Confirmed report time: %1$s</string>
     <string name="c3_records_plan_time">Planned time: %1$s</string>
     <string name="c3_records_due">Pending confirmation</string>

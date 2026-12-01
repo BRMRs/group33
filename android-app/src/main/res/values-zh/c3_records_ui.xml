@@ -5,7 +5,9 @@
     <string name="c3_records_confirmed">已确认服药记录</string>
     <string name="c3_records_taken">已服药</string>
     <string name="c3_records_last_sync">上次成功同步：%1$s</string>
-    <string name="c3_records_report_time">已确认上报时间：%1$s</string>
+    <string name="c3_records_loading">正在读取服药记录…</string>
+    <string name="c3_records_taken_accessibility">%1$s，已服药，上报确认时间：%2$s</string>
+    <string name="c3_records_report_time">上报确认时间：%1$s</string>
     <string name="c3_records_plan_time">计划时间：%1$s</string>
     <string name="c3_records_due">待确认</string>
     <string name="c3_records_snoozed">稍后提醒</string>
