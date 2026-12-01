@@ -3,7 +3,9 @@ package com.group33.medicationreminder.integration
 import android.content.DialogInterface
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.PopupMenu
@@ -630,6 +632,10 @@ internal class OnlineFeatureContent private constructor(
         }
         if (mode == CaregiverPhotoInbox.PENDING && photo.access == AccessState.AUTHORIZED && photo.photos.isNotEmpty()) {
             planAction(messages, R.string.c2_ui_view_all_photos) { openPhotoInbox(CaregiverPhotoInbox.ALL) }
+                .updateLayoutParams<LinearLayout.LayoutParams> {
+                    width = WRAP_CONTENT
+                    gravity = Gravity.CENTER_HORIZONTAL
+                }
         }
         if (photo.isStale && photo.hasLocalData) text(messages, R.string.chain_stale)
         renderSharedDataRetry(state, messages)
