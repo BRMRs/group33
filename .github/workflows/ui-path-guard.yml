@@ -1,0 +1,32 @@
+name: UI-only path guard
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  ui-only-paths:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the exact pull request
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Enforce UI-only scope
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          set -euo pipefail
+          if [[ "$HEAD_REF" != feature/*-ui-* && ",$LABELS," != *",ui-only,"* ]]; then
+            echo "Not a UI-only pull request; skipping the path guard."
+            exit 0
+          fi
+          python3 scripts/check_ui_only_paths.py \
+            --base "${{ github.event.pull_request.base.sha }}" \
+            --head "${{ github.event.pull_request.head.sha }}"

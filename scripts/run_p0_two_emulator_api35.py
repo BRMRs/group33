@@ -105,7 +105,9 @@ def sha256(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--server-jar", type=Path, required=True)
+    parser.add_argument("--server-jar", type=Path)
+    parser.add_argument("--remote-url", help="Deployed HTTPS Server origin; skips the local Server")
+    parser.add_argument("--real-clock", action="store_true", help="Use the deployed wall clock; no acceptance clock")
     parser.add_argument("--locale", choices=("en-US", "zh-CN"), required=True)
     parser.add_argument("--api", choices=("27", "35"), required=True)
     parser.add_argument("--variant", default="debug", help="Android build variant, e.g. debug or releaseAcceptance")
@@ -119,8 +121,11 @@ def main():
     if not output.is_relative_to(runner_temp):
         raise RuntimeError("Evidence output must stay inside the job temporary directory")
     output.mkdir(parents=True, exist_ok=True)
-    server_jar = args.server_jar.resolve()
-    if not server_jar.is_file() or not server_jar.is_relative_to(ROOT):
+    server_jar = args.server_jar.resolve() if args.server_jar else None
+    if args.remote_url:
+        if not args.remote_url.startswith("https://"):
+            raise RuntimeError("A remote acceptance Server must use HTTPS")
+    elif server_jar is None or not server_jar.is_file() or not server_jar.is_relative_to(ROOT):
         raise RuntimeError("The Server JAR must be a built artifact in this exact checkout")
 
     head = subprocess.check_output(
@@ -145,8 +150,9 @@ def main():
         ROOT / "scripts/run_debug_online_chain.py",
         app_apk,
         test_apk,
-        server_jar,
     ]
+    if server_jar is not None:
+        proof_paths.append(server_jar)
     if not all(path.is_file() for path in proof_paths):
         raise RuntimeError("Required exact-head build artifacts are missing")
     private_root = Path(tempfile.mkdtemp(prefix="group33-p0-private-", dir=runner_temp))
@@ -154,9 +160,11 @@ def main():
     avd_root.mkdir()
     photo_root = private_root / "photos"
     photo_root.mkdir(mode=0o700)
-    acceptance_clock = private_root / "server-clock"
-    acceptance_clock.write_text("SYSTEM\n")
-    acceptance_clock.chmod(0o600)
+    acceptance_clock = None
+    if not args.remote_url:
+        acceptance_clock = private_root / "server-clock"
+        acceptance_clock.write_text("SYSTEM\n")
+        acceptance_clock.chmod(0o600)
     env = dict(os.environ, ANDROID_AVD_HOME=str(avd_root))
 
     emulator_processes = {}
@@ -184,8 +192,9 @@ def main():
         if any(serial in connected for serial in SERIALS.values()):
             raise RuntimeError("Refusing to use an existing emulator on either selected port")
 
-        server_log = (output / "server.log").open("w")
-        server_env = dict(
+        if not args.remote_url:
+            server_log = (output / "server.log").open("w")
+            server_env = dict(
             env,
             PHOTO_ENABLED="true",
             PLAN_ENABLED="true",
@@ -194,22 +203,22 @@ def main():
             HELP_ENABLED="true",
             PERSISTENCE_MODE="memory",
             PHOTO_OBJECT_ROOT=str(photo_root),
-            APP_ACCEPTANCE_CLOCK_FILE=str(acceptance_clock),
-        )
-        server_process = subprocess.Popen(
-            [
-                "java",
-                "-jar",
-                str(server_jar),
-                "--server.port=18082",
-                "--server.address=127.0.0.1",
-            ],
-            cwd=ROOT,
-            env=server_env,
-            stdout=server_log,
-            stderr=subprocess.STDOUT,
-        )
-
+                APP_ACCEPTANCE_CLOCK_FILE=str(acceptance_clock),
+            )
+            server_process = subprocess.Popen(
+                [
+                    "java",
+                    "-jar",
+                    str(server_jar),
+                    "--server.port=18082",
+                    "--server.address=127.0.0.1",
+                ],
+                cwd=ROOT,
+                env=server_env,
+                stdout=server_log,
+                stderr=subprocess.STDOUT,
+            )
+    
         for role in SERIALS:
             avd_path = avd_root / f"{role}.avd"
             created = subprocess.run(
@@ -268,14 +277,15 @@ def main():
 
         deadline = time.monotonic() + 480
         while time.monotonic() < deadline:
-            if server_process.poll() is not None:
+            if server_process is not None and server_process.poll() is not None:
                 raise RuntimeError("The local Server exited before acceptance started")
             for role, process in emulator_processes.items():
                 if process.poll() is not None:
                     raise RuntimeError(f"The {role} AVD exited before boot")
             if not server_healthy:
                 try:
-                    with urlopen("http://127.0.0.1:18082/health", timeout=1) as response:
+                    health_url = (args.remote_url.rstrip("/") + "/health") if args.remote_url else "http://127.0.0.1:18082/health"
+                    with urlopen(health_url, timeout=5) as response:
                         server_healthy = response.status == 200
                 except OSError:
                     pass
@@ -305,7 +315,9 @@ def main():
                 raise RuntimeError(f"Wrong {role} API or ABI")
 
         chain_output = output / "chain"
-        chain_env = dict(env, P0_ACCEPTANCE_CLOCK_FILE=str(acceptance_clock))
+        chain_env = dict(env)
+        if acceptance_clock is not None:
+            chain_env["P0_ACCEPTANCE_CLOCK_FILE"] = str(acceptance_clock)
         run = subprocess.run(
             [
                 "python3",
@@ -322,13 +334,13 @@ def main():
                 "--reset-test-apps",
                 "--variant",
                 args.variant,
-            ],
+            ] + (["--real-clock"] if args.real_clock else []),
             cwd=ROOT,
             env=chain_env,
             text=True,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
-            timeout=1200,
+            timeout=3600 if args.real_clock else 1200,
         )
         (output / "chain-run.log").write_text(run.stdout)
         if run.returncode:
@@ -378,6 +390,8 @@ def main():
             locale=args.locale,
             api=args.api,
             variant=args.variant,
+            remote_url=args.remote_url,
+            real_clock=args.real_clock,
             system_image=system_image_package(args.api),
             physical_device=False,
             production_provider=False,

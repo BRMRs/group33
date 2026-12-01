@@ -107,8 +107,16 @@ class ChainOnlineFlowTest {
         }
         clicked
     }
-    private suspend fun ready() = withTimeout(15_000) { s.auth.observeSession().first { it.readiness == AuthReadiness.READY } }
-    private suspend fun waitUntil(check: suspend () -> Boolean) = withTimeout(20_000) { while (!check()) delay(50) }
+    private suspend fun ready() = withTimeout(30_000) { s.auth.observeSession().first { it.readiness == AuthReadiness.READY } }
+    private suspend fun waitUntil(check: suspend () -> Boolean) = withTimeout(60_000) { while (!check()) delay(50) }
+    /** Remote acceptance uses the real Server clock; never advance it past wall time. */
+    private suspend fun waitReal(epochMillis: Long, label: String) {
+        val deadline = System.currentTimeMillis() + 20 * 60_000
+        while (System.currentTimeMillis() < epochMillis) {
+            if (System.currentTimeMillis() >= deadline) fail("Real-time wait for $label timed out")
+            delay(1000)
+        }
+    }
     private fun <T> success(outcome: Outcome<T>): T {
         assertTrue("Expected successful repository outcome", outcome is Outcome.Success)
         return (outcome as Outcome.Success).value
@@ -125,6 +133,7 @@ class ChainOnlineFlowTest {
     @Test fun realOnlinePhase(): Unit = runBlocking<Unit> {
         val phase = InstrumentationRegistry.getArguments().getString("chainPhase")
         assumeTrue("Run using the documented local two-emulator harness", phase != null)
+        val realClock = InstrumentationRegistry.getArguments().getString("realClock") == "true"
         when (phase) {
             "elder-login" -> {
                 val entry = launch()
@@ -136,6 +145,7 @@ class ChainOnlineFlowTest {
                     override suspend fun call(method: String, path: String, token: String?, operationId: String?,
                         json: String?, photo: File?, photoType: String?): Reply {
                         val actual = super.call(method, path, token, operationId, json, photo, photoType)
+                        if (path == "/api/v1/pairing-codes") println("PAIRING_CODE status=${actual.status}")
                         if (path == "/api/v1/pairing-codes" && actual.status == 201) {
                             original = ContractProtocol.json.decodeFromString(PairingCodeView.serializer(), actual.text())
                             throw IOException("Test pairing response delivery failure")
@@ -172,7 +182,7 @@ class ChainOnlineFlowTest {
                 waitUntil { model.state.value.message == R.string.chain_not_submitted }
                 assertTrue(model.state.value.hasPendingPairing)
                 click(activity, R.string.chain_recover)
-                val state = withTimeout(20_000) { model.state.first { it.code != null && !it.busy } }
+                val state = withTimeout(45_000) { model.state.first { it.code != null && !it.busy } }
                 val code = checkNotNull(state.code)
                 assertTrue("Recovered code must match the original", b.getString("code") == code.code)
                 assertEquals(b.getString("codeId"), code.id)
@@ -212,7 +222,7 @@ class ChainOnlineFlowTest {
                     activity.findViewById<EditText>(R.id.pairing_code_input).setText(b.getString("code"))
                 }
                 click(activity, R.string.pairing_submit)
-                val request = withTimeout(20_000) { s.pairing.observeRequests().first { row ->
+                val request = withTimeout(45_000) { s.pairing.observeRequests().first { row ->
                     row.access == AccessState.AUTHORIZED && row.value.any { it.status == PairingRequestStatus.PENDING }
                 } }.value.single { it.status == PairingRequestStatus.PENDING }
                 assertEquals(b.getString("elderId"), request.elderId)
@@ -229,7 +239,7 @@ class ChainOnlineFlowTest {
                 waitUntil { s.pairing.observeRequests().first().value.any { it.id == b.getString("requestId") } }
                 instrumentation.waitForIdleSync()
                 click(activity, R.string.chain_accept)
-                val relationship = withTimeout(20_000) { s.pairing.observeRelationships().first { r ->
+                val relationship = withTimeout(45_000) { s.pairing.observeRelationships().first { r ->
                     r.access == AccessState.AUTHORIZED && r.value.any { it.status == CareRelationshipStatus.ACTIVE }
                 } }.value.single { it.status == CareRelationshipStatus.ACTIVE }
                 assertEquals(b.getString("caregiverId"), relationship.caregiverId)
@@ -253,7 +263,7 @@ class ChainOnlineFlowTest {
                 }
                 withTimeout(10_000) { model.state.first { it.stage == PhotoStage.PREVIEW } }
                 instrumentation.runOnMainSync { photoActivity!!.findViewById<View>(R.id.photo_use).performClick() }
-                withTimeout(20_000) { model.state.first { it.stage == PhotoStage.CONFIRMED } }
+                withTimeout(45_000) { model.state.first { it.stage == PhotoStage.CONFIRMED } }
                 val record = s.commands.observeCommands().first().single { it.commandKind == OnlineCommandKind.SUBMIT_PHOTO }
                 assertEquals(OnlineCommandState.CONFIRMED, record.state)
                 assertEquals(CacheState.APPLIED, record.cacheState)
@@ -356,7 +366,7 @@ class ChainOnlineFlowTest {
                         .single { it.text == activity.getString(R.string.c2_plan_save) && it.isShown && it.isEnabled }
                     assertTrue(save.performClick())
                 }
-                val plans = withTimeout(20_000) { s.plans.observePlans(b.getString("elderId")).first { it.access == AccessState.AUTHORIZED && it.value.isNotEmpty() } }
+                val plans = withTimeout(45_000) { s.plans.observePlans(b.getString("elderId")).first { it.access == AccessState.AUTHORIZED && it.value.isNotEmpty() } }
                 assertEquals(1, plans.value.size)
                 assertEquals("Asia/Shanghai", plans.value.single().executionTimeZoneId)
                 val medicationId = plans.value.single().medicationId
@@ -493,7 +503,7 @@ class ChainOnlineFlowTest {
             "elder-sees-plan" -> {
                 val b = read(); assertEquals(b.getString("elderId"), ready().user!!.id)
                 val activity = launch()
-                val plans = withTimeout(20_000) { s.plans.observePlans(b.getString("elderId")).first { it.access == AccessState.AUTHORIZED && it.value.isNotEmpty() } }
+                val plans = withTimeout(45_000) { s.plans.observePlans(b.getString("elderId")).first { it.access == AccessState.AUTHORIZED && it.value.isNotEmpty() } }
                 assertEquals(b.getString("planId"), plans.value.single().id)
                 val dose = b.optString("doseText", activity.getString(R.string.c2_editor_dosage_per_dose, "1"))
                 waitUntil { var shown = false
@@ -690,16 +700,25 @@ class ChainOnlineFlowTest {
                 ready()
                 val zone = java.time.ZoneId.of("Asia/Shanghai")
                 val scheduled = java.time.ZonedDateTime.now(zone).plusSeconds(100).withSecond(0).withNano(0)
+                val second = scheduled.plusMinutes(6)
+                check(!realClock || second.toLocalDate() == scheduled.toLocalDate()) {
+                    "Real-time acceptance must not cross midnight; rerun after 00:10 Asia/Shanghai"
+                }
+                // Both clock modes must create the same two same-day occurrences; the
+                // synthetic-clock path previously created only the first one, so the
+                // Snooze/Help phase waited for an occurrence the plan never contained.
+                val times = listOf(scheduled.toLocalTime().toString(), second.toLocalTime().toString())
                 val elderId = b.getString("elderId")
                 val command = success(s.commands.begin(OnlineCommandKind.CONFIRM_PLAN, elderId))
                 val request = ConfirmReminderPlanRequest(b.getString("photoId"), MedicationText("Live reminder fixture", "One demo unit"),
-                    ReminderPlanDraft(listOf(scheduled.toLocalTime().toString()), scheduled.toLocalDate().toString(), zone.id),
+                    ReminderPlanDraft(times, scheduled.toLocalDate().toString(), zone.id),
                     TimeZoneAcknowledgement(zone.id, true, zone.id, null))
                 val result = s.plans.confirm(elderId, request, command)
                 assertTrue("Real plan must be confirmed", result is OnlineCommandResult.Confirmed)
                 val plan = (result as OnlineCommandResult.Confirmed).value.plan
                 val online = InstrumentationRegistry.getArguments().getString("doseUpload") == "true"
                 write(b.put("liveDosePlan", plan.id).put("liveDoseAt", scheduled.toInstant().toEpochMilli())
+                    .put("helpDoseAt", second.toInstant().toEpochMilli())
                     .put("verifyDoseUpload", online))
             }
             "elder-live-dose" -> {
@@ -734,11 +753,21 @@ class ChainOnlineFlowTest {
                     app, 0, alarmIntent,
                     android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE)
                 assertNotNull("The due alarm must be registered with AlarmManager", pendingAlarm)
-                val dueAt = plannedAt + 1
-                app.elderDoses.setClockForTest(java.time.Clock.fixed(
-                    java.time.Instant.ofEpochMilli(dueAt), java.time.ZoneOffset.UTC))
-                checkNotNull(pendingAlarm).send()
-                withTimeout(20_000) {
+                if (realClock) {
+                    val waitDeadline = System.currentTimeMillis() + 5 * 60_000
+                    while (System.currentTimeMillis() < plannedAt) {
+                        if (System.currentTimeMillis() >= waitDeadline) fail("Real reminder due time not reached")
+                        delay(1000)
+                    }
+                    com.group33.medicationreminder.core.reminder.ReminderCoordinator(app)
+                        .triggerDue(runtimeGroup.groupId, System.currentTimeMillis())
+                } else {
+                    val dueAt = plannedAt + 1
+                    app.elderDoses.setClockForTest(java.time.Clock.fixed(
+                        java.time.Instant.ofEpochMilli(dueAt), java.time.ZoneOffset.UTC))
+                    checkNotNull(pendingAlarm).send()
+                }
+                withTimeout(45_000) {
                     app.elderDoses.state.first { state -> state.due?.keys?.any { it == frozen.key } == true }
                 }
                 val manager = app.getSystemService(android.app.NotificationManager::class.java)
@@ -886,13 +915,19 @@ class ChainOnlineFlowTest {
                 ready()
                 val activity = launch()
                 val planId = b.getString("liveDosePlan")
-                val nextAt = b.getLong("localNextDoseAt")
+                val nextAt = b.optLong("helpDoseAt", b.getLong("localNextDoseAt"))
+                println("REAL_SNOOZE nextAt=$nextAt now=${System.currentTimeMillis()} realClock=$realClock")
                 val trusted = checkNotNull(s.trusted.value)
                 val runtime = com.group33.medicationreminder.core.reminder.ReminderDatabase.open(app).reminders()
                 val nextClock = java.time.Clock.fixed(
                     java.time.Instant.ofEpochMilli(nextAt + 1), java.time.ZoneOffset.UTC)
-                app.elderDoses.setClockForTest(nextClock)
-                app.elderDoses.refresh()
+                if (realClock) {
+                    waitReal(nextAt, "second occurrence")
+                    app.elderDoses.refresh()
+                } else {
+                    app.elderDoses.setClockForTest(nextClock)
+                    app.elderDoses.refresh()
+                }
                 val nextDeadline = android.os.SystemClock.elapsedRealtime() + 20_000
                 while (app.elderDoses.state.value.due?.occurrences?.any { it.plannedAt == nextAt } != true) {
                     if (android.os.SystemClock.elapsedRealtime() >= nextDeadline) {
@@ -906,7 +941,8 @@ class ChainOnlineFlowTest {
                 if (checkNotNull(runtime.find(snoozeGroup.groupId)).state !=
                     com.group33.medicationreminder.core.reminder.ReminderState.RINGING.name) {
                     com.group33.medicationreminder.core.reminder.ReminderCoordinator(app)
-                        .triggerDue(snoozeGroup.groupId, nextAt + 1)
+                        .triggerDue(snoozeGroup.groupId,
+                            if (realClock) System.currentTimeMillis() else nextAt + 1)
                 }
                 val ringDeadline = android.os.SystemClock.elapsedRealtime() + 20_000
                 while (runtime.find(snoozeGroup.groupId)?.state !=
@@ -940,9 +976,10 @@ class ChainOnlineFlowTest {
                 val actionDeadline = android.os.SystemClock.elapsedRealtime() + 20_000
                 while (snoozeAction == null) {
                     val actions = runtime.actionsForGroup(snoozeGroup.groupId)
-                    snoozeAction = actions.firstOrNull {
+                    // A resumed/retried phase can see more than one snooze action; use the latest.
+                    snoozeAction = actions.filter {
                         it.kind == com.group33.medicationreminder.core.reminder.ReminderActionKind.SNOOZE.name
-                    }
+                    }.maxByOrNull { it.recordedAtEpochMillis }
                     if (snoozeAction == null && android.os.SystemClock.elapsedRealtime() >= actionDeadline) {
                         fail("Snooze was not recorded: actions=${actions.map { it.kind to it.dispatchState }} " +
                             "due=${app.elderDoses.state.value.due} session=${app.elderDoses.state.value.session}")
@@ -959,10 +996,16 @@ class ChainOnlineFlowTest {
                     delay(100)
                 }
                 val snoozedUntil = snoozeRecord.recordedAtEpochMillis + 600_000L
-                val helpAt = snoozedUntil + 1
-                app.elderDoses.setClockForTest(java.time.Clock.fixed(
-                    java.time.Instant.ofEpochMilli(helpAt), java.time.ZoneOffset.UTC))
-                app.elderDoses.refresh()
+                if (realClock) {
+                    waitReal(snoozedUntil, "snoozed occurrence")
+                    app.elderDoses.refresh()
+                } else {
+                    val helpAt = snoozedUntil + 1
+                    app.elderDoses.setClockForTest(java.time.Clock.fixed(
+                        java.time.Instant.ofEpochMilli(helpAt), java.time.ZoneOffset.UTC))
+                    app.elderDoses.refresh()
+                }
+                val helpAt = if (realClock) System.currentTimeMillis() else snoozedUntil + 1
                 val helpDeadline = android.os.SystemClock.elapsedRealtime() + 20_000
                 while (app.elderDoses.state.value.due?.occurrences?.any { it.plannedAt == nextAt } != true) {
                     if (android.os.SystemClock.elapsedRealtime() >= helpDeadline) {
@@ -972,8 +1015,21 @@ class ChainOnlineFlowTest {
                     delay(100)
                 }
                 val groupRow = runtime.active().single { it.plannedAtEpochMillis == nextAt }
-                assertTrue(com.group33.medicationreminder.core.reminder.ReminderCoordinator(app)
-                    .triggerDue(groupRow.groupId, helpAt))
+                // With the real wall clock the scheduled alarm can claim and ring the group
+                // before this explicit trigger. Accept either path, but require a ringing group.
+                if (runtime.find(groupRow.groupId)?.state !=
+                    com.group33.medicationreminder.core.reminder.ReminderState.RINGING.name) {
+                    com.group33.medicationreminder.core.reminder.ReminderCoordinator(app)
+                        .triggerDue(groupRow.groupId, helpAt)
+                }
+                val helpRingDeadline = android.os.SystemClock.elapsedRealtime() + 45_000
+                while (runtime.find(groupRow.groupId)?.state !=
+                    com.group33.medicationreminder.core.reminder.ReminderState.RINGING.name) {
+                    if (android.os.SystemClock.elapsedRealtime() >= helpRingDeadline) {
+                        fail("Snoozed group did not ring: ${runtime.find(groupRow.groupId)}")
+                    }
+                    delay(100)
+                }
                 val notification = com.group33.medicationreminder.core.reminder.ReminderNotifications.build(
                     app, checkNotNull(runtime.find(groupRow.groupId)))
                 // The notification uses the durable app locale; Help is always the final action
@@ -1012,7 +1068,7 @@ class ChainOnlineFlowTest {
                     .put("helpLocalDate", b.getString("localNextDoseLocalDate"))
                     .put("helpLocalTime", b.getString("localNextDoseLocalTime"))
                     .put("helpPid", android.os.Process.myPid())
-                    .put("helpActionAt", helpAt)
+                    .put("helpActionAt", helpActionRow.recordedAtEpochMillis)
                     .put("snoozedUntil", snoozedUntil))
             }
             "elder-live-help-restart" -> {
@@ -1070,10 +1126,13 @@ class ChainOnlineFlowTest {
                         it.occurrence.localDate == b.getString("helpLocalDate") &&
                             it.occurrence.localTime == b.getString("helpLocalTime")
                     }
-                    snoozed?.lastAcceptedStatus == com.group33.shared.model.DoseStatus.SNOOZED
+                    // The service's current status returns to DUE once the ten-minute snooze
+                    // expires; the real-clock run reaches this check after that expiry.
+                    snoozed != null && (snoozed.lastAcceptedStatus == com.group33.shared.model.DoseStatus.SNOOZED ||
+                        System.currentTimeMillis() >= b.getLong("snoozedUntil"))
                 }
                 val helpActionId = b.getString("helpActionId")
-                val overview = withTimeout(20_000) {
+                val overview = withTimeout(45_000) {
                     repository.observeOverview(elderId, range).first { cached ->
                         cached.value.followUps.any { it.actionId == helpActionId }
                     }
@@ -1116,7 +1175,7 @@ class ChainOnlineFlowTest {
                 val b = read(); ready(); val activity = launch()
                 success(s.pairing.refresh()); instrumentation.waitForIdleSync()
                 click(activity, R.string.chain_revoke)
-                withTimeout(20_000) { s.pairing.observeRelationships().first { rows ->
+                withTimeout(45_000) { s.pairing.observeRelationships().first { rows ->
                     rows.access == AccessState.AUTHORIZED && rows.value.any { it.id == b.getString("relationshipId") && it.status == CareRelationshipStatus.REVOKED }
                 } }
             }

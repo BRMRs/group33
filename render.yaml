@@ -1,3 +1,7 @@
+# Legacy memory-only preview blueprint. Do not apply this as the P0 acceptance
+# service. The live acceptance endpoint is group33-p0-acceptance
+# (https://group33-p0-acceptance.onrender.com), configured in the Render
+# dashboard from feature/16-cloud-acceptance with its private cloud settings.
 services:
   - type: web
     name: group33-pr110-preview

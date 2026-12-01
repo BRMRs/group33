@@ -1,0 +1,123 @@
+name: P0 remote release acceptance
+
+on:
+  workflow_dispatch:
+    inputs:
+      server_url:
+        description: Deployed HTTPS Server origin (for example https://group33-p0-acceptance.onrender.com)
+        required: true
+  pull_request:
+    paths:
+      - 'android-app/**'
+      - '.github/workflows/p0-remote-acceptance.yml'
+      - 'scripts/run_debug_online_chain.py'
+      - 'scripts/run_p0_two_emulator_api35.py'
+
+permissions:
+  contents: read
+
+jobs:
+  p0-remote:
+    name: p0-remote-api${{ matrix.api }} (${{ matrix.locale }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        api: ['27', '35']
+        locale: [en-US, zh-CN]
+    concurrency:
+      group: p0-remote-${{ github.ref }}-${{ matrix.api }}-${{ matrix.locale }}
+      cancel-in-progress: true
+    steps:
+      - name: Check out exact head
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Verify review artifact checksums
+        run: shasum -a 256 -c docs/contracts/GATE1_ARTIFACTS.sha256
+
+      - name: Verify acceptance result parser
+        run: python3 scripts/test_run_p0_two_emulator_api35.py
+
+      - name: Verify deployed Server health
+        env:
+          SERVER_URL: ${{ inputs.server_url || 'https://group33-p0-acceptance.onrender.com' }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5 6; do
+            headers=$(mktemp)
+            body=$(mktemp)
+            code=$(curl -sS -o "$body" -D "$headers" -w '%{http_code}' \
+              --max-time 90 "$SERVER_URL/health" || true)
+            cat "$headers"
+            cat "$body"
+            if [ "$code" = "200" ]; then
+              exit 0
+            fi
+            if grep -qi '^x-render-routing: suspend-by-user' "$headers"; then
+              echo "::error::$SERVER_URL is suspended by its Render workspace owner (HTTP 503). Resume it in the Render dashboard; an APK rebuild cannot bypass the suspension."
+              exit 1
+            fi
+            sleep 10
+          done
+          echo "::error::$SERVER_URL/health did not return HTTP 200"
+          exit 1
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android emulator image
+        run: |
+          image_tag=google_apis
+          if [[ "${{ matrix.api }}" == "27" ]]; then image_tag=default; fi
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "emulator" \
+            "system-images;android-${{ matrix.api }};${image_tag};x86_64"
+
+      - name: Enable runner-local emulator acceleration
+        run: |
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build release acceptance APK against the deployed Server
+        run: >-
+          ./gradlew :android-app:assembleReleaseAcceptance
+          :android-app:assembleReleaseAcceptanceAndroidTest
+          -PtestBuildType=releaseAcceptance
+          -PserverUrl=${{ inputs.server_url || 'https://group33-p0-acceptance.onrender.com' }}
+          --console=plain --max-workers=2 --no-parallel
+
+      - name: Run real-clock remote acceptance loop
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: >-
+          python3 scripts/run_p0_two_emulator_api35.py
+          --variant releaseAcceptance
+          --remote-url "${{ inputs.server_url || 'https://group33-p0-acceptance.onrender.com' }}"
+          --real-clock
+          --api "${{ matrix.api }}"
+          --locale "${{ matrix.locale }}"
+          --output "$RUNNER_TEMP/p0-remote-api${{ matrix.api }}-${{ matrix.locale }}"
+
+      - name: Retain remote acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p0-remote-api${{ matrix.api }}-${{ matrix.locale }}-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/p0-remote-api${{ matrix.api }}-${{ matrix.locale }}
+          if-no-files-found: warn
+          retention-days: 14
