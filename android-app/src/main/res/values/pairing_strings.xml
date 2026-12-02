@@ -1,12 +1,12 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="pairing_request_title">Pair with an Elder</string>
-    <string name="pairing_request_intro">Enter the eight-digit code shown on the Elder’s device. Their approval is required before you can view their information.</string>
-    <string name="pairing_code_label">Eight-digit pairing code</string>
-    <string name="pairing_submit">Send pairing request</string>
+    <string name="pairing_request_intro">Use the code from the Elder’s device. They’ll need to approve your request.</string>
+    <string name="pairing_code_label">8-digit pairing code</string>
+    <string name="pairing_submit">Send request</string>
     <string name="pairing_requests_title">Your requests</string>
-    <string name="pairing_refresh">Refresh status</string>
-    <string name="pairing_requests_empty">No pairing request yet.</string>
+    <string name="pairing_refresh">Refresh</string>
+    <string name="pairing_requests_empty">No requests yet.</string>
     <string name="pairing_cancel">Cancel request</string>
     <string name="pairing_status_pending">Waiting for Elder approval</string>
     <string name="pairing_status_accepted">Approved by Elder</string>

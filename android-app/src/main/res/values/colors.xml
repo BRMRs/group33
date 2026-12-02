@@ -1,10 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="group33_action">#174A92</color>
+    <!-- Warm-orange proposal for review; keep semantic warning/error/status colours separate. -->
+    <color name="group33_action">#A74713</color>
     <color name="group33_surface">#FFFFFF</color>
-    <color name="group33_background">#F4F7FB</color>
+    <color name="group33_background">#FFF3E8</color>
+    <color name="group33_surface_warm">#FFF9F4</color>
+    <color name="group33_surface_tonal">#F7E8DC</color>
+    <color name="group33_brand_accent">#FFAB5C</color>
     <color name="group33_required_field_background">#FDEEEF</color>
-    <color name="group33_navigation_selected">#E1ECFA</color>
-    <color name="group33_text_primary">#17212F</color>
-    <color name="group33_text_secondary">#425466</color>
+    <color name="group33_navigation_selected">#FFE1C7</color>
+    <color name="group33_text_primary">#30251F</color>
+    <color name="group33_text_secondary">#67564B</color>
+    <color name="group33_outline_control">#917B6B</color>
+    <color name="group33_action_pressed">#83350D</color>
+    <color name="group33_disabled_background">#E8E0D9</color>
+    <color name="group33_disabled_text">#756B63</color>
+    <color name="group33_error">#B3261E</color>
+    <color name="group33_warning">#7A4B00</color>
+    <color name="group33_warning_background">#FFF0CC</color>
+    <color name="group33_success">#256B3D</color>
+    <color name="group33_success_background">#EDF6EE</color>
 </resources>

@@ -4,6 +4,7 @@ import android.content.DialogInterface
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.view.View
+import android.view.ViewGroup
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.PopupMenu
@@ -24,6 +25,8 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.group33.medicationreminder.Group33Application
 import com.group33.medicationreminder.R
+import com.group33.medicationreminder.caregiver.CaregiverSettingsPresentation
+import com.group33.medicationreminder.caregiver.CaregiverSettingsSection
 import com.group33.medicationreminder.caregiver.CaregiverDestination
 import com.group33.medicationreminder.caregiver.PairingRequestScreen
 import com.group33.medicationreminder.caregiver.PairingWorkflowViewModel
@@ -33,6 +36,7 @@ import com.group33.medicationreminder.core.data.contract.*
 import com.group33.medicationreminder.databinding.CaregiverPlanCardBinding
 import com.group33.medicationreminder.databinding.CaregiverPhotoInboxBinding
 import com.group33.medicationreminder.elder.photo.CaregiverPhotoTarget
+import com.group33.medicationreminder.elder.ElderCareSettingsSheet
 import com.group33.medicationreminder.elder.photo.CaregiverPlanPhotoSource
 import com.group33.shared.contract.*
 import com.group33.shared.model.UserRole
@@ -51,12 +55,16 @@ internal class OnlineFeatureContent private constructor(
     private val newPlanAction: View?,
     private val onPendingPhotos: (Int) -> Unit,
     private val capturePlanPhoto: (CaregiverElderContext, CaregiverPlanPhotoSource) -> Unit,
+    private val openSettingsDetail: (Int, View, View) -> Unit,
     private val navigate: (CaregiverDestination) -> Unit,
 ) {
     private val column = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; host.addView(this) }
     private val photoNotice = activity.findViewById<View>(R.id.c2_photo_inbox_notice)
     private val pageContainer = activity.findViewById<View>(R.id.page_container) as? MaterialCardView
     private val pageContent = pageContainer?.getChildAt(0)
+    private val caregiverProfile = activity.findViewById<ViewGroup>(R.id.c1_settings_profile)
+    private val caregiverFooter = activity.findViewById<LinearLayout>(R.id.c1_settings_footer)
+    private val caregiverFooterSpace = activity.findViewById<View>(R.id.c1_settings_footer_space)
     private val pagePadding = pageContent?.paddingTop ?: 0
     private val planEmptyState = activity.findViewById<View>(R.id.c2_plan_empty_state)
     private val inboxView = activity.findViewById<View>(R.id.c2_photo_inbox_screen)
@@ -110,6 +118,16 @@ internal class OnlineFeatureContent private constructor(
     private val editorModels = ViewModelProvider(activity)[CaregiverEditorModels::class.java]
     private var destination = CaregiverDestination.PLANS
     private var signedIn = false
+    private var elderCareSettings: ElderCareSettingsSheet? = null
+    private var caregiverPairingSection: CaregiverSettingsSection? = null
+    private var caregiverRelationshipsSection: CaregiverSettingsSection? = null
+    private var caregiverDataSection: CaregiverSettingsSection? = null
+    private var caregiverPreferencesSection: CaregiverSettingsSection? = null
+    private var caregiverCareGroup: LinearLayout? = null
+    private var caregiverAppGroup: LinearLayout? = null
+    private val caregiverDataButtons = mutableListOf<MaterialButton>()
+    private var caregiverDataStatus: TextView? = null
+    private var caregiverDataProgress: Int? = null
 
     init {
         if (role == UserRole.CAREGIVER) {
@@ -125,20 +143,105 @@ internal class OnlineFeatureContent private constructor(
             }
             column.removeView(data)
             column.addView(data, column.indexOfChild(identity) + 1)
-            column.removeView(relationships)
-            column.addView(relationships, column.indexOfChild(controls) + 1)
-            button(controls, R.string.chain_refresh) { model.refresh() }
-            button(controls, R.string.chain_recover) { model.recover() }
+            column.removeView(controls)
+            column.addView(controls, column.indexOfChild(relationships) + 1)
+            caregiverProfile?.let {
+                column.removeView(identity)
+                CaregiverSettingsPresentation.profile(it, identity)
+            }
+            CaregiverSettingsPresentation.controls(controls)
+            controls.getChildAt(0).isVisible = false
+            controls.setBackgroundResource(R.drawable.c1_settings_card)
+            controls.setPadding(dp(16), 0, dp(16), dp(12))
+            activity.findViewById<View>(R.id.c1_language_card)?.let { language ->
+                (language.parent as? ViewGroup)?.removeView(language)
+                controls.addView(language, 1, LinearLayout.LayoutParams(-1, -2))
+            }
+            CaregiverSettingsPresentation.status(status)
         }
         if (role == UserRole.ELDER) button(pairing, R.string.chain_issue) { model.issue() }
         code = text(pairing)
+        if (role == UserRole.ELDER) {
+            CaregiverSettingsPresentation.identity(identity, elder = true)
+            CaregiverSettingsPresentation.elderPairing(pairing, code)
+            elderCareSettings = ElderCareSettingsSheet(activity, column, identity, status, controls,
+                pairing, requests, relationships)
+        }
         if (role == UserRole.CAREGIVER) {
             val form = ViewModelProvider(activity, object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T =
                     PairingWorkflowViewModel(services.pairing, services.commands, services.auth, services.trusted) as T
             })[PairingWorkflowViewModel::class.java]
+            fun group(id: Int) = section().apply {
+                this.id = id
+                isVisible = false
+                setBackgroundResource(R.drawable.c1_settings_card)
+                setPadding(0, dp(6), 0, dp(6))
+                (layoutParams as LinearLayout.LayoutParams).topMargin = dp(16)
+            }
+            fun move(view: View, into: LinearLayout) {
+                column.removeView(view)
+                into.addView(view, LinearLayout.LayoutParams(-1, -2))
+            }
+            val careGroup = group(R.id.c1_settings_care_group)
+            caregiverCareGroup = careGroup
+            move(pairing, careGroup)
+            move(relationships, careGroup)
             pairing.addView(PairingRequestScreen(activity, form).view)
+            caregiverPairingSection = CaregiverSettingsSection(careGroup, pairing,
+                R.string.c1_settings_pairing, R.drawable.ic_c1_link, R.id.c1_settings_pairing_row, openSettingsDetail)
+            caregiverRelationshipsSection = CaregiverSettingsSection(careGroup, relationships,
+                R.string.c1_settings_relationships, R.drawable.ic_c1_account, R.id.c1_settings_relationships_row, openSettingsDetail)
+            val appGroup = group(R.id.c1_settings_app_group)
+            caregiverAppGroup = appGroup
+            move(controls, appGroup)
+            caregiverPreferencesSection = CaregiverSettingsSection(appGroup, controls,
+                R.string.c1_app_settings_title, R.drawable.ic_c1_language,
+                R.id.c1_settings_preferences_row, openSettingsDetail)
+            val actions = section()
+            move(actions, appGroup)
+            fun dataAction(label: Int, help: Int, iconResource: Int, progress: Int, command: () -> Unit) {
+                val card = LinearLayout(activity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(16), dp(4), dp(16), dp(12))
+                    setBackgroundResource(R.drawable.c1_settings_card)
+                }
+                actions.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+                caregiverDataButtons += button(card, label) {
+                    if (model.state.value.busy) return@button
+                    caregiverDataProgress = progress
+                    command()
+                }.apply {
+                    CaregiverSettingsPresentation.action(this)
+                    icon = activity.getDrawable(iconResource)
+                    iconPadding = dp(8)
+                }
+                text(card, help).apply {
+                    setTextAppearance(R.style.TextAppearance_Group33_Supporting)
+                    setPaddingRelative(0, 0, 0, 0)
+                }
+            }
+            dataAction(R.string.chain_refresh, R.string.c1_sync_refresh_help,
+                R.drawable.ic_c1_refresh, R.string.c1_sync_refreshing) { model.refresh() }
+            dataAction(R.string.c1_sync_check_submissions, R.string.c1_sync_check_help,
+                R.drawable.ic_c1_info, R.string.c1_sync_checking) { model.recover() }
+            caregiverDataStatus = text(actions).apply {
+                CaregiverSettingsPresentation.status(this)
+                accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+                isVisible = false
+            }
+            caregiverDataSection = CaregiverSettingsSection(appGroup, actions,
+                R.string.c1_settings_data_tools, R.drawable.ic_c1_refresh, open = openSettingsDetail)
+            caregiverFooter?.let { footer ->
+                button(footer, R.string.chain_logout) { editor.clear(); model.logout() }.apply {
+                    CaregiverSettingsPresentation.action(this, destructive = true)
+                    icon = activity.getDrawable(R.drawable.ic_c1_logout)
+                    iconPadding = dp(8)
+                    setPaddingRelative(dp(16), paddingTop, dp(16), paddingBottom)
+                    layoutParams = LinearLayout.LayoutParams(-2, -2)
+                }
+            }
         }
         activity.lifecycleScope.launch {
             activity.repeatOnLifecycle(Lifecycle.State.STARTED) { model.state.collect(::render) }
@@ -212,6 +315,12 @@ internal class OnlineFeatureContent private constructor(
     private fun render(state: ChainUi) {
         val user = state.session.user
         if (state.signOut != SignOutStatus.IDLE || user == null || user.role != role) {
+            caregiverDataProgress = null
+            caregiverDataStatus?.isVisible = false
+            caregiverProfile?.isVisible = false
+            caregiverFooter?.isVisible = false
+            caregiverFooterSpace?.isVisible = false
+            elderCareSettings?.dismiss()
             photoFeedback?.dismiss()
             onPendingPhotos(0)
             showPhotoNotice(0)
@@ -287,7 +396,7 @@ internal class OnlineFeatureContent private constructor(
         }
         showNewPlanAction(planOverview)
         showPhotoNotice(if (planOverview) pending?.size ?: 0 else 0)
-        controls.isVisible = settings
+        if (role == UserRole.ELDER) controls.isVisible = settings
         planTimeZoneButton?.isVisible = settings && active != null
         if (active != null) planTimeZoneButton?.text =
             activity.getString(R.string.c2_settings_plan_zone_value, planTimeZones.zoneFor(active))
@@ -297,9 +406,29 @@ internal class OnlineFeatureContent private constructor(
                 if (records) R.color.c3_records_supporting else R.color.group33_text_primary))
         }
         identity.visibility = if (settings) View.VISIBLE else View.GONE
+        caregiverProfile?.isVisible = settings
+        caregiverFooter?.isVisible = settings
+        caregiverFooterSpace?.isVisible = settings
         dosePanel?.show(active.takeIf { records }, elder)
-        identity.text = activity.getString(if (role == UserRole.ELDER) R.string.chain_elder_identity else R.string.chain_caregiver_identity, user.displayName)
+        identity.text = if (role == UserRole.ELDER) {
+            activity.getString(R.string.chain_elder_identity, user.displayName)
+        } else {
+            user.displayName
+        }
         status.setText(if (state.busy) R.string.chain_working else state.message)
+        caregiverDataStatus?.let { feedback ->
+            caregiverDataProgress?.let { progress ->
+                val message = when {
+                    state.busy -> progress
+                    state.message == R.string.chain_ready -> R.string.c1_sync_action_finished
+                    else -> state.message
+                }
+                feedback.setText(message)
+                feedback.isVisible = true
+                if (!state.busy) caregiverDataProgress = null
+            }
+        }
+        if (role == UserRole.CAREGIVER && settings) status.isVisible = state.busy || state.message != R.string.chain_ready
         // Session/cache refresh is automatic; Elders do not manage synchronization.
         if (role == UserRole.ELDER) {
             val message = when (state.message) {
@@ -314,17 +443,29 @@ internal class OnlineFeatureContent private constructor(
             message?.let(status::setText)
             checkElderSubmission?.visibility = if (state.hasPendingPairing) View.VISIBLE else View.GONE
         }
-        pairing.visibility = if (settings) View.VISIBLE else View.GONE
+        if (role == UserRole.CAREGIVER) {
+            caregiverPairingSection?.show(settings)
+            caregiverRelationshipsSection?.show(settings)
+            caregiverDataSection?.show(settings)
+            caregiverPreferencesSection?.show(settings)
+            caregiverCareGroup?.isVisible = settings
+            caregiverAppGroup?.isVisible = settings
+        } else {
+            pairing.isVisible = settings
+            relationships.isVisible = settings
+        }
         requests.visibility = if (settings) View.VISIBLE else View.GONE
-        relationships.visibility = if (settings) View.VISIBLE else View.GONE
         data.visibility = if (plans && !editing) View.VISIBLE else View.GONE
-        code.text = state.code?.let { activity.getString(R.string.chain_code, it.code) }.orEmpty()
+        code.text = state.code?.let { if (role == UserRole.ELDER) it.code else activity.getString(R.string.chain_code, it.code) }.orEmpty()
+        code.isVisible = state.code != null
         requests.removeAllViews(); data.removeAllViews()
         if (settings && role == UserRole.ELDER) state.requests.filter { it.status == PairingRequestStatus.PENDING }.forEach { request ->
             text(requests).text = activity.getString(R.string.chain_request_from, request.caregiver.displayName)
             button(requests, R.string.chain_accept) { model.respond(request.id, true) }
             button(requests, R.string.chain_reject) { model.respond(request.id, false) }
         }
+        if (settings && role == UserRole.ELDER) CaregiverSettingsPresentation.elderRequests(requests)
+        elderCareSettings?.update(state.requests.any { it.status == PairingRequestStatus.PENDING })
         if (settings) {
             val available = state.relationships.filter { it.status == CareRelationshipStatus.ACTIVE }
             val managed = if (role == UserRole.CAREGIVER)
@@ -347,7 +488,15 @@ internal class OnlineFeatureContent private constructor(
                         model.revoke(relationship.id)
                     }
                 }
-                button(relationships, R.string.chain_logout) { editor.clear(); model.logout() }
+                if (role == UserRole.ELDER) {
+                    button(relationships, R.string.chain_logout) { editor.clear(); model.logout() }
+                }
+                CaregiverSettingsPresentation.relationships(relationships, elder = role == UserRole.ELDER)
+                if (role == UserRole.CAREGIVER) {
+                    relationships.getChildAt(0).isVisible = false
+                    relationships.setBackgroundResource(R.drawable.c1_settings_card)
+                    relationships.setPadding(dp(16), dp(12), dp(16), dp(12))
+                }
             }
         }
         if (!state.busy) revokeFeedback?.let { feedback ->
@@ -356,15 +505,29 @@ internal class OnlineFeatureContent private constructor(
         }
         if (plans && !editing) {
             if (role == UserRole.CAREGIVER && state.context !is CaregiverContextState.Active) {
-                button(data, R.string.chain_manage_pairing) { navigate(CaregiverDestination.SETTINGS) }
+                button(data, R.string.c1_plans_manage_elder) { navigate(CaregiverDestination.SETTINGS) }.apply {
+                    CaregiverSettingsPresentation.action(this)
+                    backgroundTintList = android.content.res.ColorStateList.valueOf(
+                        activity.getColor(R.color.group33_navigation_selected),
+                    )
+                    setPaddingRelative(dp(16), paddingTop, dp(16), paddingBottom)
+                    id = R.id.c1_plans_manage_elder_button
+                    layoutParams = LinearLayout.LayoutParams(-2, -2).apply {
+                        gravity = android.view.Gravity.CENTER_HORIZONTAL
+                        topMargin = dp(12)
+                    }
+                }
             } else if (inbox != null) renderPhotoInbox(state, inbox, unlinked, dismissed, inboxPhotos, visiblePhoto)
             else renderPlans(state, groups)
         }
         if (!showingPhotoInbox) hidePhotoInbox()
         val managingPlans = role == UserRole.CAREGIVER && plans && active != null && inbox == null && !editing
-        pageContainer?.setCardBackgroundColor(if (managingPlans || records) android.graphics.Color.TRANSPARENT
+        val settingsSurface = role == UserRole.CAREGIVER && settings
+        val needsElder = role == UserRole.CAREGIVER && plans && active == null
+        val flatSurface = managingPlans || settingsSurface || needsElder || records
+        pageContainer?.setCardBackgroundColor(if (flatSurface) android.graphics.Color.TRANSPARENT
             else ContextCompat.getColor(activity, R.color.group33_surface))
-        val inset = if (managingPlans || records) 0 else pagePadding
+        val inset = if (flatSurface) 0 else pagePadding
         pageContent?.setPadding(inset, inset, inset, inset)
         pageContainer?.isVisible = !showingPhotoInbox && (!planOverview || data.childCount > 0)
         planEmptyState?.isVisible = planOverview && canManage && state.browser.plans?.hasLocalData == true &&
@@ -405,6 +568,7 @@ internal class OnlineFeatureContent private constructor(
                 scrollTo(editor)
             }
         }
+        caregiverDataButtons.forEach { it.isEnabled = !state.busy }
         listOf(controls, pairing, requests, relationships).forEach { group ->
             for (i in 0 until group.childCount) {
                 val child = group.getChildAt(i)
@@ -949,6 +1113,7 @@ internal class OnlineFeatureContent private constructor(
     }
 
     fun close() {
+        elderCareSettings?.dismiss()
         planPhotos?.close()
         photoSourceChoice?.dismiss()
         deleteConfirmation?.dismiss()
@@ -963,10 +1128,11 @@ internal class OnlineFeatureContent private constructor(
                     newPlanAction: View? = null,
                     onPendingPhotos: (Int) -> Unit = {},
                     capturePlanPhoto: (CaregiverElderContext, CaregiverPlanPhotoSource) -> Unit = { _, _ -> },
+                    openSettingsDetail: (Int, View, View) -> Unit = { _, _, _ -> },
                     navigate: (CaregiverDestination) -> Unit = {}): OnlineFeatureContent? {
             val services = (activity.application as Group33Application).featureServices ?: return null
             return OnlineFeatureContent(activity, host, role, checkNotNull(featureModel(activity)), services,
-                newPlanAction, onPendingPhotos, capturePlanPhoto, navigate)
+                newPlanAction, onPendingPhotos, capturePlanPhoto, openSettingsDetail, navigate)
         }
     }
 }

@@ -1,12 +1,12 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="pairing_request_title">与长者配对</string>
-    <string name="pairing_request_intro">输入长者设备上显示的 8 位配对码。长者同意后，您才能查看相关信息。</string>
+    <string name="pairing_request_intro">使用长者提供的配对码，发送后等待对方同意。</string>
     <string name="pairing_code_label">8 位配对码</string>
-    <string name="pairing_submit">发送配对申请</string>
+    <string name="pairing_submit">发送申请</string>
     <string name="pairing_requests_title">我的申请</string>
-    <string name="pairing_refresh">刷新状态</string>
-    <string name="pairing_requests_empty">暂时没有配对申请。</string>
+    <string name="pairing_refresh">刷新</string>
+    <string name="pairing_requests_empty">暂无申请</string>
     <string name="pairing_cancel">取消申请</string>
     <string name="pairing_status_pending">等待长者同意</string>
     <string name="pairing_status_accepted">长者已同意</string>

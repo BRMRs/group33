@@ -42,4 +42,77 @@
         <item name="iconSize">22dp</item>
         <item name="iconTint">@color/group33_action</item>
     </style>
+    <style name="TextAppearance.Group33.C1.Section" parent="TextAppearance.Group33.Title">
+        <item name="android:textSize">20sp</item>
+    </style>
+    <style name="TextAppearance.Group33.C1.Body" parent="TextAppearance.Group33.Body">
+        <item name="android:textSize">16sp</item>
+    </style>
+    <style name="Widget.Group33.C1.Language" parent="Widget.Group33.SecondaryAction">
+        <item name="backgroundTint">@color/group33_surface_warm</item>
+        <item name="strokeColor">@color/group33_outline_subtle</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="cornerRadius">@dimen/c1_button_radius</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="android:minWidth">120dp</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">10dp</item>
+        <item name="android:drawablePadding">8dp</item>
+        <item name="android:gravity">start|center_vertical</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+    <style name="Widget.Group33.C1.LoginPrimary" parent="Widget.Group33.PrimaryAction">
+        <item name="android:minHeight">64dp</item>
+        <item name="iconTint">@color/c1_primary_text</item>
+        <item name="android:paddingTop">12dp</item>
+        <item name="android:paddingBottom">12dp</item>
+        <item name="backgroundTint">@color/c1_primary_fill</item>
+        <item name="android:textColor">@color/c1_primary_text</item>
+        <item name="cornerRadius">@dimen/c1_button_radius</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+    <style name="Widget.Group33.C1.LoginSecondary" parent="Widget.Group33.SecondaryAction">
+        <item name="android:minHeight">64dp</item>
+        <item name="android:paddingTop">12dp</item>
+        <item name="android:paddingBottom">12dp</item>
+        <item name="backgroundTint">@color/group33_surface_warm</item>
+        <item name="iconTint">@color/group33_action</item>
+        <item name="cornerRadius">@dimen/c1_button_radius</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+    <style name="TextAppearance.Group33.C1.Eyebrow" parent="TextAppearance.Group33.Supporting">
+        <item name="android:textSize">14sp</item>
+    </style>
+    <style name="TextAppearance.Group33.C1.ElderSection" parent="TextAppearance.Group33.C1.Section">
+        <item name="android:textSize">24sp</item>
+    </style>
+    <style name="Widget.Group33.C1.LoginUtility" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">@color/group33_action</item>
+        <item name="backgroundTint">@color/group33_surface_warm</item>
+        <item name="strokeColor">@color/c1_control_outline</item>
+        <item name="cornerRadius">12dp</item>
+        <item name="iconTint">@color/group33_action</item>
+    </style>
+    <style name="Widget.Group33.C1.LoginQuiet" parent="Widget.Material3.Button.TextButton">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">@color/group33_action</item>
+        <item name="iconTint">@color/group33_action</item>
+    </style>
+    <style name="Widget.Group33.C1.LoginCodeAction" parent="Widget.Material3.Button.TonalButton">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">@color/group33_action</item>
+        <item name="backgroundTint">@color/group33_navigation_selected</item>
+        <item name="cornerRadius">12dp</item>
+    </style>
+    <style name="Widget.Group33.C1.LoginField" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="boxBackgroundColor">@color/group33_surface_warm</item>
+        <item name="boxStrokeColor">@color/c1_control_outline</item>
+        <item name="boxCornerRadiusTopStart">12dp</item>
+        <item name="boxCornerRadiusTopEnd">12dp</item>
+        <item name="boxCornerRadiusBottomStart">12dp</item>
+        <item name="boxCornerRadiusBottomEnd">12dp</item>
+        <item name="startIconTint">@color/group33_action</item>
+    </style>
 </resources>
