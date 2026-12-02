@@ -27,11 +27,11 @@ internal fun planFrequencySheet(
 ): BottomSheetDialog {
     fun dp(value: Int) = (value * context.resources.displayMetrics.density).toInt()
     fun color(id: Int) = ContextCompat.getColor(context, id)
-    val ink = color(R.color.group33_text_primary)
-    val secondary = color(R.color.group33_text_secondary)
-    val accent = color(R.color.group33_action)
-    val neutral = color(R.color.group33_background)
-    val selected = color(R.color.group33_navigation_selected)
+    val ink = color(R.color.group33_warm_text)
+    val secondary = color(R.color.group33_warm_supporting)
+    val accent = color(R.color.group33_warm_action)
+    val neutral = color(R.color.group33_warm_background)
+    val selected = color(R.color.group33_warm_selected)
     val white = color(R.color.group33_surface)
     fun rounded(fill: Int, radius: Int = 12) = GradientDrawable().apply {
         setColor(fill)
@@ -44,7 +44,7 @@ internal fun planFrequencySheet(
         setPadding(dp(20), dp(10), dp(20), dp(20))
     }
     content.addView(View(context).apply {
-        background = rounded(color(R.color.group33_outline_subtle), 2)
+        background = rounded(color(R.color.group33_warm_outline), 2)
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }, LinearLayout.LayoutParams(dp(32), dp(4)).apply { gravity = Gravity.CENTER_HORIZONTAL })
     val header = LinearLayout(context).apply {

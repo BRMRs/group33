@@ -120,7 +120,7 @@ class ElderPhotoActivity : AppCompatActivity() {
         if (target == null) {
             findViewById<View>(R.id.photo_boundary).isVisible = dependencies == null
         } else {
-            window.statusBarColor = getColor(R.color.group33_background)
+            window.statusBarColor = getColor(R.color.group33_warm_background)
             findViewById<View>(R.id.photo_browse_shared).setOnClickListener {
                 setResult(RESULT_OK, target.toResult().putExtra(CaregiverPhotoTarget.BROWSE_SHARED, true))
                 finish()

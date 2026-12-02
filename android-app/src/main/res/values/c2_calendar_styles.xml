@@ -1,6 +1,6 @@
 <resources>
     <style name="C2CalendarDialog" parent="android:style/Theme.Material.Light.Dialog.Alert">
-        <item name="android:colorAccent">@color/group33_action</item>
+        <item name="android:colorAccent">@color/group33_warm_action</item>
         <item name="android:datePickerStyle">@style/C2CalendarPicker</item>
     </style>
     <style name="C2CalendarPicker" parent="android:style/Widget.Material.Light.DatePicker">

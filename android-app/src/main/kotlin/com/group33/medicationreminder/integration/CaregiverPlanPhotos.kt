@@ -131,7 +131,7 @@ internal class CaregiverPlanPhotos(
         val thumbnail = cache.get(photoId)
         if (thumbnail != null) image.setImageBitmap(thumbnail)
         progress.isVisible = thumbnail == null
-        val dialog = MaterialAlertDialogBuilder(activity)
+        val dialog = MaterialAlertDialogBuilder(activity, R.style.ThemeOverlay_Group33_WarmPlan)
             .setTitle(name)
             .setView(body)
             .setPositiveButton(R.string.c2_manage_plan_close_photo, null)

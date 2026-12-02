@@ -2,6 +2,7 @@ package com.group33.medicationreminder.caregiver
 
 import android.content.pm.ApplicationInfo
 import android.content.res.ColorStateList
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.widget.Toast
@@ -60,11 +61,16 @@ class CaregiverHomeActivity : AppCompatActivity() {
     private var selectorState: ChainUi? = null
     private var elderOptions: List<CareRelationshipView> = emptyList()
     private var selectorLease: TrustedSessionContext? = null
+    private var defaultStatusBarColor = 0
+    private var defaultNavigationRipple: ColorStateList? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityCaregiverHomeBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        @Suppress("DEPRECATION")
+        defaultStatusBarColor = window.statusBarColor
+        defaultNavigationRipple = binding.bottomNavigation.itemRippleColor
         WindowCompat.getInsetsController(window, binding.root).isAppearanceLightStatusBars = true
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
@@ -73,9 +79,6 @@ class CaregiverHomeActivity : AppCompatActivity() {
         }
 
         binding.demoBanner.visibility = if (localDemo) View.VISIBLE else View.GONE
-        binding.bottomNavigation.itemActiveIndicatorColor = ColorStateList.valueOf(
-            ContextCompat.getColor(this, R.color.group33_navigation_selected),
-        )
         // The content scrolls independently; destinations remain available at the bottom.
         ViewCompat.setAccessibilityHeading(binding.pageTitle, true)
         ViewCompat.setAccessibilityHeading(binding.c2PlanEmptyTitle, true)
@@ -155,6 +158,7 @@ class CaregiverHomeActivity : AppCompatActivity() {
         }
         binding.bottomNavigation.menu.findItem(selectedItem).isChecked = true
         val isPlans = state.destination == CaregiverDestination.PLANS
+        applyPlanPalette(isPlans)
         binding.caregiverHeader.isVisible = !isPlans
         binding.currentElderCard.isVisible = !isPlans
         binding.caregiverContextHeader.isVisible = !isPlans || localDemo
@@ -188,6 +192,24 @@ class CaregiverHomeActivity : AppCompatActivity() {
         val language = ConfigurationCompat.getLocales(resources.configuration)[0]?.language.orEmpty()
         binding.languageButton.setText(if (language == "zh") R.string.language_chinese else R.string.language_english)
         binding.languageButton.contentDescription = getString(R.string.language_switch_action)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun applyPlanPalette(isPlans: Boolean) {
+        val background = if (isPlans) R.color.group33_warm_background else R.color.group33_background
+        val navigationColors = if (isPlans) R.color.group33_warm_navigation_item else R.color.caregiver_navigation_item
+        val selection = if (isPlans) R.color.group33_warm_selected else R.color.group33_navigation_selected
+        binding.root.setBackgroundResource(background)
+        binding.bottomNavigation.apply {
+            itemIconTintList = ContextCompat.getColorStateList(this@CaregiverHomeActivity, navigationColors)
+            itemTextColor = itemIconTintList
+            itemActiveIndicatorColor = ColorStateList.valueOf(ContextCompat.getColor(this@CaregiverHomeActivity, selection))
+            itemRippleColor = if (isPlans) ContextCompat.getColorStateList(this@CaregiverHomeActivity, R.color.group33_warm_ripple)
+                else defaultNavigationRipple
+        }
+        if (Build.VERSION.SDK_INT < 35) {
+            window.statusBarColor = if (isPlans) ContextCompat.getColor(this, background) else defaultStatusBarColor
+        }
     }
 
     private fun renderElderSelector(navigation: CaregiverNavigationContext) {

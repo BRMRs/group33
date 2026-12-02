@@ -22,7 +22,9 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.*
 import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.view.ContextThemeWrapper
 import androidx.appcompat.widget.PopupMenu
+import androidx.core.content.ContextCompat
 import androidx.core.os.ConfigurationCompat
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
@@ -56,11 +58,11 @@ import java.util.Locale
  * A bitmap is actual decoded content, not a PhotoContent handle or authorization evidence.
  */
 class PlanEditorView @JvmOverloads constructor(
-    context: Context,
+    baseContext: Context,
     attrs: AttributeSet? = null,
     private val clock: Clock = Clock.systemDefaultZone(),
 ) :
-    ScrollView(context, attrs) {
+    ScrollView(ContextThemeWrapper(baseContext, R.style.ThemeOverlay_Group33_WarmPlan), attrs) {
     private val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
     private fun color(id: Int) = androidx.core.content.ContextCompat.getColor(context, id)
@@ -69,7 +71,7 @@ class PlanEditorView @JvmOverloads constructor(
         border?.let { setStroke(dp(1), it) }
     }
     private fun label(parent: LinearLayout, size: Float = 16f) = TextView(context).apply {
-        textSize = size; setTextColor(color(R.color.group33_text_primary))
+        textSize = size; setTextColor(color(R.color.group33_warm_text))
         setLineSpacing(dp(3).toFloat(), 1f)
         parent.addView(this, LinearLayout.LayoutParams(-1, -2))
     }
@@ -96,14 +98,14 @@ class PlanEditorView @JvmOverloads constructor(
     private fun section(title: Int, labelForId: Int = View.NO_ID, accented: Boolean = false): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(16), dp(14), dp(16), dp(14))
-        background = surface(color(R.color.group33_surface), color(R.color.group33_outline_subtle))
+        background = surface(color(R.color.group33_surface), color(R.color.group33_warm_outline))
         column.addView(this, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         label(this, 18f).apply {
             setText(title); setTypeface(typeface, Typeface.BOLD)
             labelFor = labelForId
             if (accented) {
                 val marker = GradientDrawable().apply {
-                    setColor(color(R.color.group33_action))
+                    setColor(color(R.color.group33_warm_action))
                     cornerRadius = dp(2).toFloat()
                     setBounds(0, 0, dp(4), dp(16))
                 }
@@ -119,15 +121,15 @@ class PlanEditorView @JvmOverloads constructor(
         val row = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
             isBaselineAligned = false
-            background = surface(color(R.color.group33_background))
+            background = surface(color(R.color.group33_warm_background))
             setPadding(dp(12), dp(12), dp(12), dp(12))
         }
         val spacing = if (parent.childCount > 1) dp(8) else 0
         parent.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = spacing })
         row.addView(ImageView(context).apply {
             setImageResource(icon)
-            imageTintList = ColorStateList.valueOf(color(R.color.group33_action))
-            background = surface(color(R.color.group33_navigation_selected)).apply {
+            imageTintList = ColorStateList.valueOf(color(R.color.group33_warm_action))
+            background = surface(color(R.color.group33_warm_selected)).apply {
                 cornerRadius = dp(12).toFloat()
             }
             setPadding(dp(10), dp(10), dp(10), dp(10))
@@ -141,7 +143,7 @@ class PlanEditorView @JvmOverloads constructor(
         }
         label(copy, 14f).apply {
             setText(description)
-            setTextColor(color(R.color.group33_text_secondary))
+            setTextColor(color(R.color.group33_warm_supporting))
             setPadding(0, dp(2), 0, 0)
         }
     }
@@ -149,15 +151,15 @@ class PlanEditorView @JvmOverloads constructor(
     private val photo = ImageView(context).apply {
         id = R.id.c2_editor_photo
         scaleType = ImageView.ScaleType.FIT_CENTER
-        background = surface(color(R.color.group33_surface), color(R.color.group33_outline_subtle))
+        background = surface(color(R.color.group33_surface), color(R.color.group33_warm_outline))
         clipToOutline = true
         setPadding(dp(8), dp(8), dp(8), dp(8))
         column.addView(this, LinearLayout.LayoutParams(-1, dp(164)).apply { bottomMargin = dp(12) })
     }
     private val viewed = CheckBox(context).apply {
         setText(R.string.c2_editor_photo_viewed); textSize = 16f
-        setTextColor(color(R.color.group33_text_primary))
-        buttonTintList = ColorStateList.valueOf(color(R.color.group33_action))
+        setTextColor(color(R.color.group33_warm_text))
+        buttonTintList = ColorStateList.valueOf(color(R.color.group33_warm_action))
         minHeight = dp(48)
 
     }
@@ -165,7 +167,7 @@ class PlanEditorView @JvmOverloads constructor(
     private fun field(parent: LinearLayout, key: PlanFormField?, title: Int?, hint: Int? = null,
                       inlineLabel: Boolean = false, showLabel: Boolean = true): EditText {
         val fill = color(if (key == PlanFormField.NAME || key == PlanFormField.DOSAGE) R.color.group33_required_field_background
-            else R.color.group33_background)
+            else R.color.group33_warm_background)
         val edit = EditText(context).apply {
             id = when (key) {
                 PlanFormField.NAME -> R.id.c2_editor_name
@@ -180,13 +182,13 @@ class PlanEditorView @JvmOverloads constructor(
                 null -> R.id.c2_editor_instructions
             }
             textSize = 16f; minHeight = dp(48); minimumHeight = dp(48)
-            setTextColor(color(R.color.group33_text_primary))
-            setHintTextColor(color(R.color.group33_text_secondary))
+            setTextColor(color(R.color.group33_warm_text))
+            setHintTextColor(color(R.color.group33_warm_supporting))
             background = surface(fill)
             setPadding(dp(14), dp(12), dp(14), dp(12))
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             setOnFocusChangeListener { _, focused ->
-                background = surface(fill, if (focused) color(R.color.group33_action) else null)
+                background = surface(fill, if (focused) color(R.color.group33_warm_action) else null)
             }
         }
         if (title != null) {
@@ -223,7 +225,7 @@ class PlanEditorView @JvmOverloads constructor(
     private val name = field(medicationSection, PlanFormField.NAME, title = null,
         hint = R.string.c2_editor_name_hint).apply { setSingleLine(true) }
     private val elder = label(medicationSection, 14f).apply {
-        setTextColor(color(R.color.group33_text_secondary))
+        setTextColor(color(R.color.group33_warm_supporting))
     }
     private val scheduleSection = section(R.string.c2_editor_section_schedule, accented = true)
     private val dailyDoses = doseSetting(scheduleSection, PlanFormField.DAILY_DOSES,
@@ -231,7 +233,7 @@ class PlanEditorView @JvmOverloads constructor(
     private val separateUnitRow = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
         setPadding(dp(12), 0, dp(4), 0)
-        background = surface(color(R.color.group33_background))
+        background = surface(color(R.color.group33_warm_background))
         scheduleSection.addView(this, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         label(this).apply {
             setText(R.string.c2_editor_unit_label)
@@ -273,11 +275,11 @@ class PlanEditorView @JvmOverloads constructor(
         minHeight = dp(48)
         maxWidth = dp(146)
         isAllCaps = false
-        setTextColor(color(R.color.group33_action))
-        backgroundTintList = ColorStateList.valueOf(color(R.color.group33_navigation_selected))
+        setTextColor(color(R.color.group33_warm_action))
+        backgroundTintList = ColorStateList.valueOf(color(R.color.group33_warm_selected))
         setIconResource(R.drawable.ic_photo_inbox_open)
         iconGravity = MaterialButton.ICON_GRAVITY_TEXT_END
-        iconTint = ColorStateList.valueOf(color(R.color.group33_action))
+        iconTint = ColorStateList.valueOf(color(R.color.group33_warm_action))
         iconSize = dp(14)
         doseRow.addView(this, LinearLayout.LayoutParams(-2, -2))
         setOnClickListener { openUnitMenu() }
@@ -294,19 +296,19 @@ class PlanEditorView @JvmOverloads constructor(
     private val frequencySummary = label(frequencyRow, 15f).apply {
         if (frequencyRow.orientation == LinearLayout.HORIZONTAL) layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         setTypeface(typeface, Typeface.BOLD)
-        setTextColor(color(R.color.group33_text_primary))
+        setTextColor(color(R.color.group33_warm_text))
     }
     private val frequency = MaterialButton(context).apply {
         id = R.id.c2_editor_frequency
         minHeight = dp(48)
         isAllCaps = false
         setText(R.string.c2_period_interval_settings)
-        setTextColor(color(R.color.group33_action))
-        backgroundTintList = ColorStateList.valueOf(color(R.color.group33_background))
+        setTextColor(color(R.color.group33_warm_action))
+        backgroundTintList = ColorStateList.valueOf(color(R.color.group33_warm_background))
         cornerRadius = dp(12)
         iconGravity = MaterialButton.ICON_GRAVITY_END
         setIconResource(R.drawable.ic_photo_inbox_open)
-        iconTint = ColorStateList.valueOf(color(R.color.group33_action))
+        iconTint = ColorStateList.valueOf(color(R.color.group33_warm_action))
         iconSize = dp(14)
         frequencyRow.addView(this, LinearLayout.LayoutParams(-2, -2))
         setOnClickListener { openFrequency() }
@@ -330,12 +332,12 @@ class PlanEditorView @JvmOverloads constructor(
                 setPadding(0, dp(6), 0, 0)
                 val checked = intArrayOf(android.R.attr.state_checked)
                 setTextColor(ColorStateList(arrayOf(checked, intArrayOf()),
-                    intArrayOf(color(R.color.group33_action), color(R.color.group33_text_secondary))))
+                    intArrayOf(color(R.color.group33_warm_action), color(R.color.group33_warm_supporting))))
                 background = RippleDrawable(
-                    ColorStateList.valueOf(color(R.color.group33_outline_subtle)),
+                    ColorStateList.valueOf(color(R.color.group33_warm_outline)),
                     StateListDrawable().apply {
-                        addState(checked, surface(color(R.color.group33_navigation_selected)))
-                        addState(intArrayOf(), surface(color(R.color.group33_background), color(R.color.group33_outline_subtle)))
+                        addState(checked, surface(color(R.color.group33_warm_selected)))
+                        addState(intArrayOf(), surface(color(R.color.group33_warm_background), color(R.color.group33_warm_outline)))
                     },
                     null,
                 )
@@ -352,7 +354,7 @@ class PlanEditorView @JvmOverloads constructor(
                 includeFontPadding = false
                 gravity = Gravity.CENTER
                 setTextColor(color(R.color.group33_surface))
-                background = surface(color(R.color.group33_action))
+                background = surface(color(R.color.group33_warm_action))
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
             tile.addView(badge, FrameLayout.LayoutParams(dp(14), dp(14), Gravity.TOP or Gravity.END).apply {
@@ -365,13 +367,13 @@ class PlanEditorView @JvmOverloads constructor(
     }
     init {
         periodSection.addView(View(context).apply {
-            setBackgroundColor(color(R.color.group33_outline_subtle))
+            setBackgroundColor(color(R.color.group33_warm_outline))
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(16); bottomMargin = dp(12) })
         label(periodSection, 15f).apply {
             setText(R.string.c2_period_dates)
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(color(R.color.group33_text_secondary))
+            setTextColor(color(R.color.group33_warm_supporting))
             setPadding(0, 0, 0, dp(8))
         }
     }
@@ -387,7 +389,7 @@ class PlanEditorView @JvmOverloads constructor(
         if (dateFields.orientation == LinearLayout.HORIZONTAL) label(dateFields, 16f).apply {
             text = "–"
             gravity = Gravity.CENTER
-            setTextColor(color(R.color.group33_text_secondary))
+            setTextColor(color(R.color.group33_warm_supporting))
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             layoutParams = LinearLayout.LayoutParams(dp(24), dp(52)).apply { gravity = Gravity.BOTTOM; bottomMargin = dp(8) }
         }
@@ -417,17 +419,15 @@ class PlanEditorView @JvmOverloads constructor(
     private val status = label(column).apply {
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         setPadding(dp(16), dp(16), dp(16), dp(16))
-        background = surface(color(R.color.group33_navigation_selected))
+        background = surface(color(R.color.group33_warm_selected))
     }
     private val photoConfirmation = viewed.also { column.addView(it, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }) }
     private val action = Button(context).apply {
         minHeight = dp(56); textSize = 16f; isAllCaps = false
         setTypeface(typeface, Typeface.BOLD)
-        setTextColor(ColorStateList(arrayOf(intArrayOf(android.R.attr.state_enabled), intArrayOf()),
-            intArrayOf(color(R.color.group33_surface), color(R.color.group33_text_secondary))))
-        background = surface(color(R.color.group33_action))
-        backgroundTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_enabled), intArrayOf()),
-            intArrayOf(color(R.color.group33_action), color(R.color.group33_navigation_selected)))
+        setTextColor(ContextCompat.getColorStateList(context, R.color.group33_warm_primary_content))
+        background = surface(color(R.color.group33_warm_primary))
+        backgroundTintList = ContextCompat.getColorStateList(context, R.color.group33_warm_primary_background)
         column.addView(this, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
     }
     private var binding: Job? = null
@@ -456,7 +456,7 @@ class PlanEditorView @JvmOverloads constructor(
             isBaselineAligned = false
             if (key == PlanFormField.DAILY_DOSES) {
                 setPadding(dp(12), 0, dp(4), 0)
-                background = surface(color(R.color.group33_background))
+                background = surface(color(R.color.group33_warm_background))
             }
             parent.addView(this, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         }
@@ -468,16 +468,16 @@ class PlanEditorView @JvmOverloads constructor(
         val button = MaterialButton(context).apply {
             minHeight = dp(48)
             isAllCaps = false
-            setTextColor(color(R.color.group33_action))
+            setTextColor(color(R.color.group33_warm_action))
             if (key == PlanFormField.DAILY_DOSES) {
                 gravity = Gravity.END or Gravity.CENTER_VERTICAL
                 backgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
                 setIconResource(R.drawable.ic_photo_inbox_open)
                 iconGravity = MaterialButton.ICON_GRAVITY_TEXT_END
-                iconTint = ColorStateList.valueOf(color(R.color.group33_text_secondary))
+                iconTint = ColorStateList.valueOf(color(R.color.group33_warm_supporting))
                 iconSize = dp(16)
             } else {
-                backgroundTintList = ColorStateList.valueOf(color(R.color.group33_navigation_selected))
+                backgroundTintList = ColorStateList.valueOf(color(R.color.group33_warm_selected))
             }
             row.addView(this, LinearLayout.LayoutParams(0, -2, 1f))
         }
@@ -507,7 +507,7 @@ class PlanEditorView @JvmOverloads constructor(
         return field(group, key, title, hint).apply {
             gravity = Gravity.CENTER
             minHeight = dp(52)
-            setTextColor(color(R.color.group33_action))
+            setTextColor(color(R.color.group33_warm_action))
             calendarField(this, optional)
         }
     }
@@ -524,7 +524,7 @@ class PlanEditorView @JvmOverloads constructor(
         }
         val text = context.getString(R.string.c2_period_frequency_summary, summary)
         frequencySummary.text = SpannableString(text).apply {
-            if (text.endsWith(summary)) setSpan(ForegroundColorSpan(color(R.color.group33_action)),
+            if (text.endsWith(summary)) setSpan(ForegroundColorSpan(color(R.color.group33_warm_action)),
                 text.length - summary.length, text.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         weekdays.isVisible = cycle == null
@@ -635,7 +635,7 @@ class PlanEditorView @JvmOverloads constructor(
         }
         buttons.addView(Button(context, null, android.R.attr.borderlessButtonStyle).apply {
             setText(android.R.string.cancel); setOnClickListener { dialog.dismiss() }
-            setTextColor(color(R.color.group33_action)); isAllCaps = false
+            setTextColor(color(R.color.group33_warm_action)); isAllCaps = false
         })
         buttons.addView(MaterialButton(context).apply {
             setText(R.string.c2_editor_confirm_date)
@@ -676,7 +676,7 @@ class PlanEditorView @JvmOverloads constructor(
                 isBaselineAligned = false
                 label(this, 15f).apply {
                     setText(title)
-                    setTextColor(color(R.color.group33_text_secondary))
+                    setTextColor(color(R.color.group33_warm_supporting))
                     labelFor = fieldId
                     if (!stacked) layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
                 }
@@ -689,7 +689,7 @@ class PlanEditorView @JvmOverloads constructor(
         val stepper = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
             isBaselineAligned = false
-            background = surface(color(R.color.group33_background))
+            background = surface(color(R.color.group33_warm_background))
         }
         val count = EditText(context).apply {
             id = View.generateViewId()
@@ -699,7 +699,7 @@ class PlanEditorView @JvmOverloads constructor(
             setHint(R.string.c2_editor_daily_doses)
             setHintTextColor(Color.TRANSPARENT)
             setText(dailyDoses.text)
-            setTextColor(color(R.color.group33_text_primary))
+            setTextColor(color(R.color.group33_warm_text))
             setTextSize(16f)
             setTypeface(typeface, Typeface.BOLD)
             setPadding(0, 0, 0, 0)
@@ -710,7 +710,7 @@ class PlanEditorView @JvmOverloads constructor(
                 text = if (change < 0) "−" else "+"
                 textSize = 20f
                 setPadding(0, 0, 0, 0)
-                setTextColor(color(R.color.group33_action))
+                setTextColor(color(R.color.group33_warm_action))
                 contentDescription = context.getString(if (change < 0)
                     R.string.c2_editor_reduce_count else R.string.c2_editor_increase_count)
                 setOnClickListener {
@@ -758,18 +758,18 @@ class PlanEditorView @JvmOverloads constructor(
                         minHeight = dp(48)
                         minWidth = dp(68)
                         val checked = intArrayOf(android.R.attr.state_checked)
-                        val selected = surface(color(R.color.group33_navigation_selected)).apply {
+                        val selected = surface(color(R.color.group33_warm_selected)).apply {
                             cornerRadius = dp(10).toFloat()
                         }
-                        val unselected = surface(color(R.color.group33_background)).apply {
+                        val unselected = surface(color(R.color.group33_warm_background)).apply {
                             cornerRadius = dp(10).toFloat()
                         }
                         setTextColor(ColorStateList(
                             arrayOf(checked, intArrayOf()),
-                            intArrayOf(color(R.color.group33_action), color(R.color.group33_text_secondary)),
+                            intArrayOf(color(R.color.group33_warm_action), color(R.color.group33_warm_supporting)),
                         ))
                         background = RippleDrawable(
-                            ColorStateList.valueOf(color(R.color.group33_outline_subtle)),
+                            ColorStateList.valueOf(color(R.color.group33_warm_outline)),
                             StateListDrawable().apply {
                                 addState(checked, selected)
                                 addState(intArrayOf(), unselected)
@@ -799,10 +799,10 @@ class PlanEditorView @JvmOverloads constructor(
             })
         }
         val cancel = actionButton(R.id.c2_dose_count_cancel, android.R.string.cancel,
-            R.color.group33_background, R.color.group33_text_secondary)
+            R.color.group33_warm_background, R.color.group33_warm_supporting)
         val confirm = actionButton(R.id.c2_dose_count_confirm, android.R.string.ok,
-            R.color.group33_action, R.color.group33_surface)
-        val dialog = MaterialAlertDialogBuilder(context)
+            R.color.group33_warm_action, R.color.group33_surface)
+        val dialog = MaterialAlertDialogBuilder(context, R.style.ThemeOverlay_Group33_WarmPlan)
             .setBackground(surface(color(R.color.group33_surface)).apply { cornerRadius = dp(22).toFloat() })
             .setBackgroundInsetStart(0)
             .setBackgroundInsetEnd(0)
@@ -889,7 +889,7 @@ class PlanEditorView @JvmOverloads constructor(
         dialog.show()
         listOf(android.content.DialogInterface.BUTTON_POSITIVE, android.content.DialogInterface.BUTTON_NEGATIVE).forEach {
             dialog.getButton(it).apply {
-                setTextColor(color(R.color.group33_action)); minHeight = dp(48)
+                setTextColor(color(R.color.group33_warm_action)); minHeight = dp(48)
                 backgroundTintList = ColorStateList.valueOf(color(R.color.group33_surface))
                 isAllCaps = false
             }
@@ -924,10 +924,10 @@ class PlanEditorView @JvmOverloads constructor(
                     isBaselineAligned = false
                     background = when {
                         adding -> surface(color(R.color.group33_surface)).apply {
-                            setStroke(dp(1), color(R.color.group33_action), dp(4).toFloat(), dp(3).toFloat())
+                            setStroke(dp(1), color(R.color.group33_warm_action), dp(4).toFloat(), dp(3).toFloat())
                         }
-                        value == null -> surface(color(R.color.group33_surface), color(R.color.group33_outline_subtle))
-                        else -> surface(color(R.color.group33_background), color(R.color.group33_outline_subtle))
+                        value == null -> surface(color(R.color.group33_surface), color(R.color.group33_warm_outline))
+                        else -> surface(color(R.color.group33_warm_background), color(R.color.group33_warm_outline))
                     }
                     row.addView(this, LinearLayout.LayoutParams(0, -2, 1f).apply {
                         if (columns > 1) marginEnd = dp(6)
@@ -942,14 +942,14 @@ class PlanEditorView @JvmOverloads constructor(
                 timeControls.addView(Button(context, null, android.R.attr.borderlessButtonStyle).apply {
                     text = if (adding) "+" else value ?: context.getString(R.string.c2_ui_time_pending)
                     textSize = if (adding) 26f else if (value == null) 14f else 17f
-                    setTextColor(color(R.color.group33_action))
+                    setTextColor(color(R.color.group33_warm_action))
                     minHeight = dp(56)
                     setPadding(dp(3), 0, dp(3), 0)
                     isAllCaps = false; isEnabled = times.isEnabled
                     if (value != null) {
                         setTypeface(typeface, Typeface.BOLD)
                         setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_dose_time, 0, 0, 0)
-                        compoundDrawableTintList = ColorStateList.valueOf(color(R.color.group33_action))
+                        compoundDrawableTintList = ColorStateList.valueOf(color(R.color.group33_warm_action))
                         compoundDrawablePadding = dp(3)
                         gravity = if (separateAmount) Gravity.START or Gravity.CENTER_VERTICAL else Gravity.CENTER
                         if (separateAmount) setPadding(dp(12), 0, dp(4), 0)
@@ -969,7 +969,7 @@ class PlanEditorView @JvmOverloads constructor(
                     minimumWidth = dp(48)
                     setPadding(0, 0, 0, 0)
                     isEnabled = times.isEnabled
-                    setTextColor(color(R.color.group33_text_secondary))
+                    setTextColor(color(R.color.group33_warm_supporting))
                     contentDescription = context.getString(R.string.c2_editor_remove_named_time, value)
                     setOnClickListener {
                         if (times.isEnabled) {
@@ -1007,8 +1007,8 @@ class PlanEditorView @JvmOverloads constructor(
         }
         fun updateBackground() {
             val entered = if (useDoseText) amount.text.isNotBlank() else (parseDoseAmount(amount.text.toString())?.signum() ?: 0) > 0
-            val fill = if (entered) R.color.group33_background else R.color.group33_required_field_background
-            tile.background = surface(color(fill), color(R.color.group33_outline_subtle))
+            val fill = if (entered) R.color.group33_warm_background else R.color.group33_required_field_background
+            tile.background = surface(color(fill), color(R.color.group33_warm_outline))
         }
         if (useDoseText) controls.addView(amount, LinearLayout.LayoutParams(dp(128), -2))
         else listOf(-1, 1).forEach { change ->
@@ -1017,7 +1017,7 @@ class PlanEditorView @JvmOverloads constructor(
                 textSize = 20f
                 contentDescription = context.getString(if (change < 0) R.string.c2_editor_slot_reduce
                     else R.string.c2_editor_slot_increase, time)
-                setTextColor(color(R.color.group33_action))
+                setTextColor(color(R.color.group33_warm_action))
                 setPadding(0, 0, 0, 0)
                 isEnabled = times.isEnabled
                 setOnClickListener {
@@ -1067,7 +1067,7 @@ class PlanEditorView @JvmOverloads constructor(
                 android.content.DialogInterface.BUTTON_NEGATIVE,
                 android.content.DialogInterface.BUTTON_NEUTRAL).forEach { which ->
                 dialog.getButton(which)?.apply {
-                    setTextColor(color(R.color.group33_action))
+                    setTextColor(color(R.color.group33_warm_action))
                     backgroundTintList = ColorStateList.valueOf(color(R.color.group33_surface))
                     minHeight = dp(48)
                     textSize = 16f
@@ -1078,7 +1078,7 @@ class PlanEditorView @JvmOverloads constructor(
                 setText(R.string.c2_editor_confirm_date)
                 setTextColor(color(R.color.group33_surface))
                 backgroundTintList = null
-                background = surface(color(R.color.group33_action))
+                background = surface(color(R.color.group33_warm_action))
             }
         }
     }
@@ -1087,7 +1087,7 @@ class PlanEditorView @JvmOverloads constructor(
         column.setPadding(dp(12), dp(8), dp(12), dp(24))
         column.isFocusableInTouchMode = true
         column.descendantFocusability = android.view.ViewGroup.FOCUS_BEFORE_DESCENDANTS
-        setBackgroundColor(color(R.color.group33_background))
+        setBackgroundColor(color(R.color.group33_warm_background))
         addView(column)
         isFillViewport = true
         (fields.values + instructions).forEach { edit -> edit.doAfterTextChanged {

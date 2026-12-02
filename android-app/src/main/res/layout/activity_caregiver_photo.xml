@@ -3,7 +3,8 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/group33_background">
+    android:background="@color/group33_warm_background"
+    android:theme="@style/ThemeOverlay.Group33.WarmPlan">
 
     <androidx.core.widget.NestedScrollView
         android:id="@+id/photo_confirmation_scroll"
@@ -41,7 +42,7 @@
                     android:padding="12dp"
                     android:scaleType="centerInside"
                     app:srcCompat="@drawable/ic_photo_inbox_back"
-                    app:tint="@color/group33_action" />
+                    app:tint="@color/group33_warm_action" />
 
                 <TextView
                     android:id="@+id/photo_title"
@@ -51,7 +52,7 @@
                     android:layout_weight="1"
                     android:accessibilityHeading="true"
                     android:text="@string/c2_photo_add_title"
-                    android:textColor="@color/group33_text_primary"
+                    android:textColor="@color/group33_warm_text"
                     android:textSize="22sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -66,7 +67,7 @@
                 app:cardBackgroundColor="@color/group33_surface"
                 app:cardCornerRadius="18dp"
                 app:cardElevation="0dp"
-                app:strokeColor="@color/group33_outline_subtle"
+                app:strokeColor="@color/group33_warm_outline"
                 app:strokeWidth="1dp">
 
                 <ImageView
@@ -86,11 +87,14 @@
                 android:accessibilityLiveRegion="polite"
                 android:gravity="center"
                 android:textAppearance="@style/TextAppearance.Group33.Supporting"
+                android:textColor="@color/group33_warm_supporting"
                 android:visibility="gone" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/photo_use"
                 style="@style/Widget.Group33.PrimaryAction"
+                android:textColor="@color/group33_warm_primary_content"
+                app:backgroundTint="@color/group33_warm_primary_background"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center_horizontal"
@@ -112,6 +116,9 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/photo_camera"
                     style="@style/Widget.Group33.PhotoSourceAction"
+                    android:textColor="@color/group33_warm_action"
+                    app:backgroundTint="@color/group33_warm_selected"
+                    app:iconTint="@color/group33_warm_action"
                     android:layout_width="116dp"
                     android:layout_height="wrap_content"
                     android:text="@string/c2_photo_camera"
@@ -120,6 +127,9 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/photo_choose"
                     style="@style/Widget.Group33.PhotoSourceAction"
+                    android:textColor="@color/group33_warm_action"
+                    app:backgroundTint="@color/group33_warm_selected"
+                    app:iconTint="@color/group33_warm_action"
                     android:layout_width="116dp"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="12dp"
@@ -130,6 +140,7 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/photo_browse_shared"
                 style="@style/Widget.Group33.LanguageAction"
+                android:textColor="@color/group33_warm_action"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center_horizontal"

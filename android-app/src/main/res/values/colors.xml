@@ -7,4 +7,17 @@
     <color name="group33_navigation_selected">#E1ECFA</color>
     <color name="group33_text_primary">#17212F</color>
     <color name="group33_text_secondary">#425466</color>
+
+    <color name="group33_warm_background">#FFF8EE</color>
+    <color name="group33_warm_primary">#F8A327</color>
+    <color name="group33_warm_primary_pressed">#ED961C</color>
+    <color name="group33_warm_action">#A74713</color>
+    <color name="group33_warm_selected">#FFE4B7</color>
+    <color name="group33_warm_text">#30251F</color>
+    <color name="group33_warm_supporting">#67564B</color>
+    <color name="group33_warm_outline">#E7DED5</color>
+    <color name="group33_warm_control_outline">#917B6B</color>
+    <color name="group33_warm_disabled_surface">#E8E0D9</color>
+    <color name="group33_warm_disabled_text">#756B63</color>
+    <color name="group33_warm_ripple">#1FA74713</color>
 </resources>

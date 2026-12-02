@@ -117,10 +117,10 @@
                     android:clickable="true"
                     android:focusable="true"
                     android:visibility="gone"
-                    app:cardBackgroundColor="@color/group33_surface_card"
+                    app:cardBackgroundColor="@color/group33_warm_selected"
                     app:cardCornerRadius="18dp"
                     app:cardElevation="0dp"
-                    app:strokeColor="@color/group33_outline_subtle"
+                    app:strokeColor="@color/group33_warm_outline"
                     app:strokeWidth="1dp">
 
                     <LinearLayout
@@ -135,7 +135,7 @@
                         <com.google.android.material.card.MaterialCardView
                             android:layout_width="48dp"
                             android:layout_height="48dp"
-                            app:cardBackgroundColor="@color/group33_action"
+                            app:cardBackgroundColor="@color/group33_warm_primary"
                             app:cardCornerRadius="14dp"
                             app:cardElevation="0dp"
                             app:strokeWidth="0dp">
@@ -146,7 +146,7 @@
                                 android:layout_gravity="center"
                                 android:importantForAccessibility="no"
                                 app:srcCompat="@drawable/ic_photo_inbox"
-                                app:tint="@color/group33_surface" />
+                                app:tint="@color/group33_warm_text" />
                         </com.google.android.material.card.MaterialCardView>
 
                         <LinearLayout
@@ -161,7 +161,7 @@
                                 android:id="@+id/c2_photo_inbox_title"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:textColor="@color/group33_text_primary"
+                                android:textColor="@color/group33_warm_text"
                                 android:textSize="20sp"
                                 android:textStyle="bold" />
 
@@ -170,7 +170,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
                                 android:text="@string/c2_ui_photo_notice_action"
-                                android:textColor="@color/group33_text_secondary"
+                                android:textColor="@color/group33_warm_supporting"
                                 android:textSize="15sp" />
                         </LinearLayout>
 
@@ -179,7 +179,7 @@
                             android:layout_height="24dp"
                             android:importantForAccessibility="no"
                             app:srcCompat="@drawable/ic_photo_inbox_open"
-                            app:tint="@color/group33_action" />
+                            app:tint="@color/group33_warm_action" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
@@ -238,7 +238,7 @@
                         android:layout_width="64dp"
                         android:layout_height="64dp"
                         android:importantForAccessibility="noHideDescendants"
-                        app:cardBackgroundColor="@color/group33_surface_card"
+                        app:cardBackgroundColor="@color/group33_warm_selected"
                         app:cardCornerRadius="20dp"
                         app:cardElevation="0dp"
                         app:strokeWidth="0dp">
@@ -249,7 +249,7 @@
                             android:layout_gravity="center"
                             android:importantForAccessibility="no"
                             app:srcCompat="@drawable/ic_navigation_plans"
-                            app:tint="@color/group33_action" />
+                            app:tint="@color/group33_warm_action" />
                     </com.google.android.material.card.MaterialCardView>
 
                     <TextView
@@ -259,7 +259,7 @@
                         android:layout_marginTop="16dp"
                         android:gravity="center"
                         android:text="@string/c2_ui_empty_plan_title"
-                        android:textColor="@color/group33_text_primary"
+                        android:textColor="@color/group33_warm_text"
                         android:textSize="22sp"
                         android:textStyle="bold" />
 
@@ -270,7 +270,7 @@
                         android:layout_marginTop="6dp"
                         android:gravity="center"
                         android:text="@string/c2_ui_empty_plan_hint"
-                        android:textColor="@color/group33_text_secondary"
+                        android:textColor="@color/group33_warm_supporting"
                         android:textSize="16sp" />
                 </LinearLayout>
             </LinearLayout>
@@ -284,11 +284,11 @@
             android:layout_margin="@dimen/group33_screen_padding"
             android:contentDescription="@string/c2_ui_new_plan"
             android:visibility="gone"
-            app:backgroundTint="@color/group33_action"
+            app:backgroundTint="@color/group33_warm_primary_background"
             app:fabSize="normal"
             app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.Group33.PlanAdd"
             app:srcCompat="@drawable/ic_add_plan"
-            app:tint="@color/group33_surface" />
+            app:tint="@color/group33_warm_text" />
     </FrameLayout>
 
     <com.google.android.material.bottomnavigation.BottomNavigationView

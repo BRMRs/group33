@@ -6,6 +6,7 @@ import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.view.ContextThemeWrapper
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
@@ -66,6 +67,8 @@ internal class OnlineFeatureContent private constructor(
     private var photoFeedback: Snackbar? = null
     private var deleteConfirmation: androidx.appcompat.app.AlertDialog? = null
     private var photoSourceChoice: androidx.appcompat.app.AlertDialog? = null
+    private val planContext by lazy { ContextThemeWrapper(activity, R.style.ThemeOverlay_Group33_WarmPlan) }
+    private fun planDialog() = MaterialAlertDialogBuilder(activity, R.style.ThemeOverlay_Group33_WarmPlan)
     private fun dp(n: Int) = (n * activity.resources.displayMetrics.density).toInt()
     private fun section() = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; column.addView(this) }
     private fun text(parent: LinearLayout, resource: Int? = null) = TextView(activity).apply {
@@ -162,7 +165,7 @@ internal class OnlineFeatureContent private constructor(
             cornerRadius = dp(20).toFloat()
             setColor(ContextCompat.getColor(activity, R.color.group33_surface))
         }
-        val dialog = MaterialAlertDialogBuilder(activity)
+        val dialog = planDialog()
             .setBackground(surface)
             .setTitle(R.string.c2_photo_source_prompt)
             .setPositiveButton(R.string.c2_photo_source_yes) { _, _ -> launch(CaregiverPlanPhotoSource.CAMERA) }
@@ -176,7 +179,7 @@ internal class OnlineFeatureContent private constructor(
                 minHeight = dp(48)
                 isAllCaps = false
                 setTextColor(ContextCompat.getColor(activity, if (which == DialogInterface.BUTTON_NEGATIVE)
-                    R.color.group33_text_secondary else R.color.group33_action))
+                    R.color.group33_warm_supporting else R.color.group33_warm_action))
             }
         }
     }
@@ -358,7 +361,8 @@ internal class OnlineFeatureContent private constructor(
         }
         if (!showingPhotoInbox) hidePhotoInbox()
         val managingPlans = role == UserRole.CAREGIVER && plans && active != null && inbox == null && !editing
-        pageContainer?.setCardBackgroundColor(if (managingPlans) android.graphics.Color.TRANSPARENT
+        val showPlanCanvas = managingPlans || (role == UserRole.CAREGIVER && plans && editing)
+        pageContainer?.setCardBackgroundColor(if (showPlanCanvas) android.graphics.Color.TRANSPARENT
             else ContextCompat.getColor(activity, R.color.group33_surface))
         val inset = if (managingPlans) 0 else pagePadding
         pageContent?.setPadding(inset, inset, inset, inset)
@@ -455,7 +459,7 @@ internal class OnlineFeatureContent private constructor(
         }
         entry.doAfterTextChanged { updateExample() }
         updateExample()
-        val dialog = MaterialAlertDialogBuilder(activity)
+        val dialog = planDialog()
             .setTitle(R.string.c2_plan_execution_zone)
             .setMessage(R.string.c2_settings_plan_zone_hint)
             .setView(input)
@@ -509,7 +513,8 @@ internal class OnlineFeatureContent private constructor(
     }
 
     private fun planAction(parent: LinearLayout, title: Int, action: () -> Unit) =
-        MaterialButton(activity, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+        MaterialButton(if (role == UserRole.CAREGIVER) planContext else activity, null,
+            com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
             setText(title)
             minHeight = dp(48)
             isAllCaps = false
@@ -566,12 +571,16 @@ internal class OnlineFeatureContent private constructor(
             view.c2InboxOptions.setImageResource(
                 if (canDelete) R.drawable.ic_photo_inbox_delete else R.drawable.ic_photo_inbox_options,
             )
+            view.c2InboxOptions.imageTintList = android.content.res.ColorStateList.valueOf(
+                if (canDelete) MaterialColors.getColor(view.c2InboxOptions, androidx.appcompat.R.attr.colorError)
+                else ContextCompat.getColor(activity, R.color.group33_warm_action),
+            )
             view.c2InboxOptions.contentDescription = activity.getString(
                 if (canDelete) R.string.c2_ui_photo_delete_title else R.string.c2_ui_photo_options,
             )
             view.c2InboxOptions.setOnClickListener { anchor ->
                 if (canDelete) {
-                    MaterialAlertDialogBuilder(activity)
+                    planDialog()
                         .setTitle(R.string.c2_ui_photo_delete_title)
                         .setMessage(R.string.c2_ui_photo_delete_message)
                         .setNegativeButton(android.R.string.cancel, null)
@@ -581,7 +590,7 @@ internal class OnlineFeatureContent private constructor(
                         .apply { setTextColor(MaterialColors.getColor(this, androidx.appcompat.R.attr.colorError)) }
                     return@setOnClickListener
                 }
-                PopupMenu(activity, anchor).apply {
+                PopupMenu(planContext, anchor).apply {
                     menu.add(action)
                     setOnMenuItemClickListener {
                         applyPhotoOption(context, mode, selected.id, action)
@@ -684,7 +693,7 @@ internal class OnlineFeatureContent private constructor(
             activity.getString(R.string.c2_ui_photo_linked_plan_entry,
                 medications.getValue(plan.medicationId).displayName, plan.localTimes.sorted().joinToString(", "))
         }
-        MaterialAlertDialogBuilder(activity)
+        planDialog()
             .setTitle(R.string.c2_ui_photo_linked_plans)
             .setMessage(if (entries.isEmpty()) activity.getString(R.string.c2_ui_photo_linked_plans_unavailable)
                 else entries.joinToString("\n"))
@@ -798,7 +807,7 @@ internal class OnlineFeatureContent private constructor(
                 textSize = 13f
                 maxLines = 2
                 ellipsize = android.text.TextUtils.TruncateAt.END
-                setTextColor(ContextCompat.getColor(activity, R.color.group33_text_secondary))
+                setTextColor(ContextCompat.getColor(activity, R.color.group33_warm_supporting))
                 setPadding(0, dp(5), 0, 0)
             }
         }
@@ -881,7 +890,7 @@ internal class OnlineFeatureContent private constructor(
 
     private fun confirmPlanDeletion(entry: ManagedPlan, context: CaregiverElderContext, key: String, deletion: PlanSaveViewModel) {
         deleteConfirmation?.dismiss()
-        deleteConfirmation = MaterialAlertDialogBuilder(activity)
+        deleteConfirmation = planDialog()
             .setTitle(R.string.c2_manage_plan_delete_confirm)
             .setMessage(R.string.c2_manage_plan_delete_hint)
             .setNegativeButton(android.R.string.cancel, null)

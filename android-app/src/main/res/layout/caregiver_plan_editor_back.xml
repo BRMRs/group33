@@ -12,4 +12,4 @@
     android:scaleType="centerInside"
     android:visibility="gone"
     app:srcCompat="@drawable/ic_photo_inbox_back"
-    app:tint="@color/group33_action" />
+    app:tint="@color/group33_warm_action" />

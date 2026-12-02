@@ -2,6 +2,21 @@
 <resources>
     <style name="Base.Theme.Group33" parent="Theme.Material3.Light.NoActionBar" />
     <style name="Theme.Group33" parent="Base.Theme.Group33" />
+    <style name="ThemeOverlay.Group33.WarmPlan" parent="">
+        <item name="colorPrimary">@color/group33_warm_action</item>
+        <item name="colorOnPrimary">@color/group33_surface</item>
+        <item name="colorSecondaryContainer">@color/group33_warm_selected</item>
+        <item name="colorOnSecondaryContainer">@color/group33_warm_action</item>
+        <item name="colorSurface">@color/group33_surface</item>
+        <item name="colorSurfaceContainerLow">@color/group33_surface</item>
+        <item name="colorSurfaceContainerHigh">@color/group33_surface</item>
+        <item name="colorOnSurface">@color/group33_warm_text</item>
+        <item name="colorOnSurfaceVariant">@color/group33_warm_supporting</item>
+        <item name="colorOutline">@color/group33_warm_control_outline</item>
+        <item name="colorOutlineVariant">@color/group33_warm_outline</item>
+        <item name="colorControlHighlight">@color/group33_warm_ripple</item>
+        <item name="android:colorAccent">@color/group33_warm_action</item>
+    </style>
     <style name="ShapeAppearanceOverlay.Group33.PlanAdd" parent="">
         <item name="cornerSize">50%</item>
     </style>

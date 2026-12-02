@@ -20,7 +20,7 @@
             android:layout_marginHorizontal="54dp"
             android:gravity="center"
             android:text="@string/browse_photos_title"
-            android:textColor="@color/group33_text_primary"
+            android:textColor="@color/group33_warm_text"
             android:textSize="20sp"
             android:textStyle="bold" />
 
@@ -34,7 +34,7 @@
             android:padding="12dp"
             android:scaleType="centerInside"
             app:srcCompat="@drawable/ic_photo_inbox_back"
-            app:tint="@color/group33_action" />
+            app:tint="@color/group33_warm_action" />
 
         <androidx.appcompat.widget.AppCompatImageButton
             android:id="@+id/c2_inbox_options"
@@ -47,7 +47,7 @@
             android:scaleType="centerInside"
             android:visibility="gone"
             app:srcCompat="@drawable/ic_photo_inbox_options"
-            app:tint="@color/group33_action" />
+            app:tint="@color/group33_warm_action" />
     </FrameLayout>
 
     <com.group33.medicationreminder.caregiver.photo.MedicationPhotoPager
@@ -72,7 +72,7 @@
                 android:scaleType="center"
                 android:visibility="invisible"
                 app:srcCompat="@drawable/ic_photo_inbox_open"
-                app:tint="@color/group33_action" />
+                app:tint="@color/group33_warm_action" />
 
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="0dp"
@@ -82,7 +82,7 @@
                 app:cardBackgroundColor="@color/group33_surface"
                 app:cardCornerRadius="18dp"
                 app:cardElevation="0dp"
-                app:strokeColor="@color/group33_outline_subtle"
+                app:strokeColor="@color/group33_warm_outline"
                 app:strokeWidth="1dp">
 
                 <ImageView
@@ -103,7 +103,7 @@
                 android:scaleType="center"
                 android:visibility="invisible"
                 app:srcCompat="@drawable/ic_photo_inbox_open"
-                app:tint="@color/group33_action" />
+                app:tint="@color/group33_warm_action" />
         </LinearLayout>
     </com.group33.medicationreminder.caregiver.photo.MedicationPhotoPager>
 
@@ -114,7 +114,7 @@
         android:layout_marginTop="14dp"
         android:accessibilityLiveRegion="polite"
         android:gravity="center"
-        android:textColor="@color/group33_text_secondary"
+        android:textColor="@color/group33_warm_supporting"
         android:textSize="15sp"
         android:textStyle="bold" />
 
@@ -125,7 +125,7 @@
         android:layout_marginTop="6dp"
         android:gravity="center"
         android:text="@string/c2_ui_photo_tap_hint"
-        android:textColor="@color/group33_text_secondary"
+        android:textColor="@color/group33_warm_supporting"
         android:textSize="15sp" />
 
     <LinearLayout
