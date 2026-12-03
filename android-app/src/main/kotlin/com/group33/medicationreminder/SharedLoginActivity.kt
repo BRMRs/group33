@@ -1,5 +1,6 @@
 package com.group33.medicationreminder
 
+import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
@@ -28,8 +29,8 @@ class SharedLoginActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         binding = ActivitySharedLoginBinding.inflate(layoutInflater)
-        resources.openRawResource(R.drawable.c1_login_logo).use { stream ->
-            val logo = RoundedBitmapDrawableFactory.create(resources, stream).apply {
+        BitmapFactory.decodeResource(resources, R.drawable.c1_login_logo)?.let { bitmap ->
+            val logo = RoundedBitmapDrawableFactory.create(resources, bitmap).apply {
                 isCircular = true
                 setFilterBitmap(true)
             }
