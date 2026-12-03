@@ -1,4 +1,5 @@
 <resources>
+    <string name="c3_preview_back_to_requests">返回求助事项</string>
     <string name="c3_preview_banner">UI 模拟预览 · 全部为虚构数据 · 无真实配对</string>
     <string name="c3_preview_debug">调试</string>
     <string name="c3_preview_mixed">多状态记录 · 仅视觉预览</string>
@@ -26,5 +27,21 @@
         <item>14 · 长者 A→加载→长者 B（模拟）</item>
         <item>15 · 需要联系，暂无已确认记录</item>
         <item>16 · 多状态记录（仅视觉预览）</item>
+        <item>17 · 单条联系事项（模拟）</item>
+        <item>18 · 多条联系事项（模拟）</item>
+    </string-array>
+    <string name="c3_preview_contact_summary">需要联系 · %1$d 条求助</string>
+    <string name="c3_preview_view_contacts">查看</string>
+    <string name="c3_preview_contact_instruction">请联系长者了解用药情况，随后选择对应事项登记结果。</string>
+    <string name="c3_preview_close">关闭</string>
+    <string name="c3_preview_confirm_outcome">确认登记</string>
+    <string name="c3_preview_contacts_title">求助事项</string>
+    <string name="c3_preview_record_outcome">登记联系结果</string>
+    <string name="c3_preview_contact_closed">模拟：本次跟进已结束</string>
+    <string name="c3_preview_contact_pending">模拟：本次事项继续待跟进</string>
+    <string-array name="c3_preview_contact_outcomes">
+        <item>已服用</item>
+        <item>未服用</item>
+        <item>无法确认</item>
     </string-array>
 </resources>

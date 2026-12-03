@@ -122,12 +122,12 @@ internal class CaregiverRecordsPreview(private val activity: CaregiverNavigation
         binding.c3RecordsSection.c3RecordsSettings.setOnClickListener {
             Toast.makeText(uiContext, R.string.c3_preview_settings_unavailable, Toast.LENGTH_LONG).show()
         }
-        val initial = activity.intent.getIntExtra("C3_RECORDS_SCENARIO", 5).coerceIn(0, 15)
+        val initial = activity.intent.getIntExtra("C3_RECORDS_SCENARIO", 5).coerceIn(0, 17)
         show(initial)
     }
 
     private fun show(index: Int) {
-        if (selected == index && index !in setOf(3, 7, 13)) return
+        if (selected == index && index !in setOf(3, 7, 13, 16, 17)) return
         sceneJob?.cancel()
         selected = index
         panel?.clear()
@@ -171,6 +171,7 @@ internal class CaregiverRecordsPreview(private val activity: CaregiverNavigation
             return
         }
         attachPanel(host, Fixtures(index, elder), elder)
+        if (index == 16 || index == 17) showContactPreview(host, if (index == 16) 1 else 3)
         if (index == 13) sceneJob = activity.lifecycleScope.launch {
             delay(2_500)
             panel?.clear()
@@ -186,6 +187,71 @@ internal class CaregiverRecordsPreview(private val activity: CaregiverNavigation
         panel = CaregiverDosePanel(activity, host, fixtures, fixtures).also {
             it.show(CaregiverElderContext(scope, 1, "preview-${elder.id}", elder.id, elder.displayName), elder)
         }
+    }
+
+    /** Local visual state only. No repository mutation or real follow-up request. */
+    private fun showContactPreview(host: LinearLayout, count: Int) {
+        val pending = (0 until count).map { now - it * 86_400_000L }.toMutableList()
+        val section = LinearLayout(uiContext).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            minimumHeight = dp(56)
+            setPadding(dp(16), dp(4), dp(8), dp(4))
+            setBackgroundResource(R.drawable.c3_records_notice_background)
+        }
+        host.addView(section, 0, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(16) })
+        fun render() {
+            section.removeAllViews()
+            section.isVisible = pending.isNotEmpty()
+            if (pending.isEmpty()) return
+            section.addView(ImageView(uiContext).apply {
+                setImageResource(R.drawable.ic_c3_status_missed)
+                imageTintList = ColorStateList.valueOf(color(R.color.c3_records_action))
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(8) })
+            section.addView(TextView(uiContext).apply {
+                text = uiContext.getString(R.string.c3_preview_contact_summary, pending.size)
+                textSize = 16f
+                setTextColor(color(R.color.c3_records_action))
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            section.addView(MaterialButton(uiContext, null,
+                com.google.android.material.R.attr.borderlessButtonStyle).apply {
+                    id = R.id.c3_preview_contacts_open
+                    tag = pending.size
+                    setText(R.string.c3_preview_view_contacts)
+                    contentDescription = uiContext.getString(R.string.c3_preview_contact_summary, pending.size) +
+                        ", " + uiContext.getString(R.string.c3_preview_view_contacts)
+                    textSize = 16f
+                    isSingleLine = false
+                    maxLines = 3
+                    minimumHeight = dp(48)
+                    setTextColor(color(R.color.c3_records_action))
+                    setTypeface(typeface, android.graphics.Typeface.BOLD)
+                    icon = ContextCompat.getDrawable(uiContext, R.drawable.ic_c3_records_chevron)
+                    iconGravity = MaterialButton.ICON_GRAVITY_TEXT_END
+                    iconTint = ColorStateList.valueOf(color(R.color.c3_records_action))
+                    setOnClickListener {
+                        val dialogContext = ContextThemeWrapper(activity, R.style.ThemeOverlay_C3Preview_ContactDialog).apply {
+                            applyOverrideConfiguration(Configuration(uiContext.resources.configuration))
+                        }
+                        val items = pending.toList()
+                        val labels = items.map { timestamp ->
+                            var medication = uiContext.getString(R.string.c3_preview_medication,
+                                ((now - timestamp) / 86_400_000L).toInt() + 1)
+                            if (count > 1 && timestamp == now) medication += ", " +
+                                uiContext.getString(R.string.c3_preview_medication, 4)
+                            medication + "\n" + uiContext.caregiverInstant(timestamp, minutePrecision = true)
+                        }
+                        ContactPreviewDialogs(dialogContext).show(labels) { item, choice ->
+                            if (choice < 2) pending.remove(items[item])
+                            render()
+                            Toast.makeText(uiContext, if (choice < 2) R.string.c3_preview_contact_closed
+                                else R.string.c3_preview_contact_pending, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }, LinearLayout.LayoutParams(-2, -2))
+        }
+        render()
     }
 
     private fun showMixedRows(host: LinearLayout) {

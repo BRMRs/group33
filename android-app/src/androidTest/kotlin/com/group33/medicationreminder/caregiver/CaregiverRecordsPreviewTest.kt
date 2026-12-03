@@ -20,6 +20,72 @@ import org.junit.Test
 
 /** Actual Records panel + debug fixtures; screenshots are not Room/HTTP or production evidence. */
 class CaregiverRecordsPreviewTest {
+    @Test fun contactPreviewKeepsUnconfirmedAndRemovesOnlyTheSelectedItem() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val output = File(context.getExternalFilesDir(null), "contact-preview").apply { mkdirs() }
+        for (language in listOf("zh", "en")) for (scene in listOf(16, 17)) {
+            val intent = Intent().setClassName(context.packageName,
+                "${context.packageName}.caregiver.CaregiverNavigationPreviewActivity")
+                .putExtra("C3_RECORDS_PREVIEW", true).putExtra("C3_RECORDS_SCENARIO", scene)
+                .putExtra("C3_PREVIEW_LANGUAGE", language).putExtra("C3_PREVIEW_WIDTH_DP", 320)
+                .putExtra("C3_PREVIEW_FONT_SCALE", 2f)
+            ActivityScenario.launch<AppCompatActivity>(intent).use { scenario ->
+                val count = if (scene == 16) 1 else 3
+                fun button(activity: AppCompatActivity) = activity.findViewById<MaterialButton>(
+                    activity.resources.getIdentifier("c3_preview_contacts_open", "id", activity.packageName))
+                fun remaining(activity: AppCompatActivity): Int =
+                    if (button(activity) == null) 0 else button(activity).tag as Int
+                awaitUi(scenario) { remaining(it) == count }
+                instrumentation.waitForIdleSync()
+                val screenshot = instrumentation.uiAutomation.takeScreenshot()
+                File(output, "$language-$scene.png").outputStream().use {
+                    screenshot.compress(Bitmap.CompressFormat.PNG, 100, it)
+                }
+                screenshot.recycle()
+                scenario.onActivity { activity ->
+                    assertTrue(button(activity).height >= 48 * activity.resources.displayMetrics.density)
+                    button(activity).performClick()
+                }
+                instrumentation.waitForIdleSync()
+                fun choose(text: String) {
+                    var found: android.view.accessibility.AccessibilityNodeInfo? = null
+                    val deadline = android.os.SystemClock.uptimeMillis() + 4_000
+                    while (found == null && android.os.SystemClock.uptimeMillis() < deadline) {
+                        found = instrumentation.uiAutomation.rootInActiveWindow
+                            ?.findAccessibilityNodeInfosByText(text)
+                            ?.firstOrNull { (it.text?.toString()?.startsWith(text, ignoreCase = true) == true ||
+                                it.contentDescription?.toString() == text) && it.isEnabled }
+                        if (found == null) Thread.sleep(30)
+                    }
+                    var option = checkNotNull(found) { "No enabled option: $text" }
+                    while (!option.isClickable && option.parent != null) option = option.parent
+                    assertTrue(option.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))
+                    instrumentation.waitForIdleSync()
+                }
+                choose(if (language == "zh") "示例药品 1" else "Sample medication 1")
+                val confirm = if (language == "zh") "确认登记" else "Confirm outcome"
+                assertFalse(instrumentation.uiAutomation.rootInActiveWindow
+                    .findAccessibilityNodeInfosByText(confirm).first().isEnabled)
+                choose(if (language == "zh") "无法确认" else "Unable to confirm")
+                choose(if (language == "zh") "返回求助事项" else "Back to help requests")
+                choose(if (language == "zh") "示例药品 1" else "Sample medication 1")
+                assertFalse(instrumentation.uiAutomation.rootInActiveWindow
+                    .findAccessibilityNodeInfosByText(confirm).first().isEnabled)
+                choose(if (language == "zh") "无法确认" else "Unable to confirm")
+                choose(confirm)
+                awaitUi(scenario) { remaining(it) == count }
+                choose(if (language == "zh") "示例药品 1" else "Sample medication 1")
+                choose(if (language == "zh") "已服用" else "Taken")
+                choose(confirm)
+                awaitUi(scenario) { remaining(it) == count - 1 }
+                scenario.onActivity { activity ->
+                    assertEquals(3, descendants(activity.window.decorView).count { it.id == R.id.c3_record_row })
+                }
+            }
+        }
+    }
+
     @Test fun normalRefreshEndsAndKeepsRecordViews() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext

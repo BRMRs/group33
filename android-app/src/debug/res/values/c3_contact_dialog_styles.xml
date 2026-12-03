@@ -1,0 +1,17 @@
+<resources>
+    <style name="ThemeOverlay.C3Preview.ContactDialog" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
+        <item name="colorSurface">@color/c3_records_background</item>
+        <item name="colorOnSurface">@color/c3_records_text</item>
+        <item name="colorPrimary">@color/c3_records_action</item>
+        <item name="colorSecondary">@color/c3_records_action</item>
+        <item name="colorAccent">@color/c3_records_action</item>
+        <item name="colorControlActivated">@color/c3_records_action</item>
+        <item name="android:textColorPrimary">@color/c3_records_text</item>
+        <item name="android:textColorSecondary">@color/c3_records_supporting</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.C3Preview.ContactDialog</item>
+    </style>
+    <style name="ShapeAppearance.C3Preview.ContactDialog" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">20dp</item>
+    </style>
+</resources>

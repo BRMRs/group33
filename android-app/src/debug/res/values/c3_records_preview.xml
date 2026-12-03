@@ -1,4 +1,5 @@
 <resources>
+    <string name="c3_preview_back_to_requests">Back to help requests</string>
     <string name="c3_preview_banner">UI preview · fictional data · no real pairing</string>
     <string name="c3_preview_debug">Debug</string>
     <string name="c3_preview_mixed">Mixed medication states · visual preview only</string>
@@ -26,5 +27,22 @@
         <item>14 · Elder A → loading → elder B (simulated)</item>
         <item>15 · Needs contact; no confirmed doses</item>
         <item>16 · Mixed medication states (visual only)</item>
+        <item>17 · One contact item (simulated)</item>
+        <item>18 · Multiple contact items (simulated)</item>
+    </string-array>
+    <item name="c3_preview_contacts_open" type="id" />
+    <string name="c3_preview_contact_summary">Needs contact · %1$d requests</string>
+    <string name="c3_preview_view_contacts">View</string>
+    <string name="c3_preview_contact_instruction">Contact the elder about their medication, then select the relevant item to record the outcome.</string>
+    <string name="c3_preview_close">Close</string>
+    <string name="c3_preview_confirm_outcome">Confirm outcome</string>
+    <string name="c3_preview_contacts_title">Help requests</string>
+    <string name="c3_preview_record_outcome">Record contact outcome</string>
+    <string name="c3_preview_contact_closed">Preview: follow-up closed</string>
+    <string name="c3_preview_contact_pending">Preview: follow-up remains pending</string>
+    <string-array name="c3_preview_contact_outcomes">
+        <item>Taken</item>
+        <item>Not taken</item>
+        <item>Unable to confirm</item>
     </string-array>
 </resources>
