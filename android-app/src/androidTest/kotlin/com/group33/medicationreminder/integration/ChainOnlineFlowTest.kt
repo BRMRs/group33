@@ -126,8 +126,11 @@ class ChainOnlineFlowTest {
             withText(R.string.c1_care_settings), withText(R.string.c1_care_settings_pending),
         )).perform(ViewActions.scrollTo(), settleSheet, ViewActions.click())
         // The care settings sheet owns the pairing/relationship actions now, so wait until its
-        // connection page is on screen before asking for a control inside it.
-        onView(withText(R.string.c1_elder_pairing_title)).inRoot(isDialog()).check(matches(isDisplayed()))
+        // connection page is on screen before asking for a control inside it. The old pairing
+        // heading stays in the hierarchy as GONE with the same text.
+        onView(org.hamcrest.Matchers.allOf(
+            withText(R.string.c1_elder_pairing_title), isDisplayed(),
+        )).inRoot(isDialog()).check(matches(isDisplayed()))
     }
 
     /** Wait for bottom-sheet and nested-scroll animations before a physical test tap. */
