@@ -54,13 +54,18 @@ class CaregiverNavigationUiTest {
             onView(withId(R.id.page_message)).check(matches(withText(R.string.caregiver_context_unavailable)))
 
             onView(withId(R.id.nav_records)).perform(click())
-            onView(withId(R.id.page_title)).check(matches(withText(R.string.caregiver_records_title)))
-            onView(withId(R.id.page_message)).check(matches(withText(R.string.caregiver_context_unavailable)))
+            onView(withId(R.id.c3_records_title)).check(matches(withText(R.string.c3_records_title)))
+            onView(withId(R.id.caregiver_header)).check(matches(not(isDisplayed())))
+            onView(withId(R.id.current_elder_card)).check(matches(not(isDisplayed())))
+            onView(withId(R.id.page_message)).check(matches(not(isDisplayed())))
+            onView(withId(R.id.c3_records_empty_title)).check(matches(withText(R.string.c3_records_context_title)))
+            onView(withId(R.id.c3_records_elder)).check(matches(not(isDisplayed())))
             scenario.onActivity { activity ->
                 assertSelectedDestination(activity, R.id.nav_records)
             }
 
-            onView(withId(R.id.nav_settings)).perform(click())
+            onView(withId(R.id.c3_records_settings)).perform(click())
+            onView(withId(R.id.c3_records_section)).check(matches(not(isDisplayed())))
             onView(withId(R.id.caregiver_header)).check(matches(isDisplayed()))
             onView(withId(R.id.current_elder_card)).check(matches(isDisplayed()))
             onView(withId(R.id.current_elder_value)).check(matches(withText(R.string.caregiver_no_current_elder)))

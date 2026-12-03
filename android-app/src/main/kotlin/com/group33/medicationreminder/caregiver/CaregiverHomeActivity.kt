@@ -78,6 +78,9 @@ class CaregiverHomeActivity : AppCompatActivity() {
         )
         // The content scrolls independently; destinations remain available at the bottom.
         ViewCompat.setAccessibilityHeading(binding.pageTitle, true)
+        ViewCompat.setAccessibilityHeading(binding.c3RecordsSection.c3RecordsTitle, true)
+        ViewCompat.setAccessibilityHeading(binding.c3RecordsSection.c3RecordsEmptyTitle, true)
+        binding.c3RecordsSection.root.adaptRecordsHeader()
         ViewCompat.setAccessibilityHeading(binding.c2PlanEmptyTitle, true)
         savedInstanceState?.getString(DESTINATION_KEY)?.let { name ->
             CaregiverDestination.entries.firstOrNull { it.name == name }?.let(viewModel::open)
@@ -107,6 +110,11 @@ class CaregiverHomeActivity : AppCompatActivity() {
             }
         }
         binding.languageButton.setOnClickListener { switchLanguage() }
+        val openSettings = View.OnClickListener {
+            binding.bottomNavigation.selectedItemId = R.id.nav_settings
+        }
+        binding.c3RecordsSection.c3RecordsSwitch.setOnClickListener(openSettings)
+        binding.c3RecordsSection.c3RecordsSettings.setOnClickListener(openSettings)
         binding.currentElderValue.keyListener = null
         if (!localDemo) featureModel(this)?.let { model ->
             lifecycleScope.launch {
@@ -155,11 +163,14 @@ class CaregiverHomeActivity : AppCompatActivity() {
         }
         binding.bottomNavigation.menu.findItem(selectedItem).isChecked = true
         val isPlans = state.destination == CaregiverDestination.PLANS
-        binding.caregiverHeader.isVisible = !isPlans
-        binding.currentElderCard.isVisible = !isPlans
-        binding.caregiverContextHeader.isVisible = !isPlans || localDemo
-        binding.pageTitle.isVisible = !isPlans
-        if (isPlans) binding.currentElderValue.dismissDropDown()
+        val isRecords = state.destination == CaregiverDestination.RECORDS
+        binding.caregiverHeader.isVisible = !isPlans && !isRecords
+        binding.currentElderCard.isVisible = !isPlans && !isRecords
+        binding.caregiverContextHeader.isVisible = (!isPlans && !isRecords) || localDemo
+        binding.pageTitle.isVisible = !isPlans && !isRecords
+        if (isPlans || isRecords) binding.currentElderValue.dismissDropDown()
+        renderRecordsPalette(isRecords)
+        binding.c3RecordsSection.root.isVisible = isRecords
         val elder = state.context as? CaregiverNavigationContext.ActiveElder
         renderElderSelector(state.context)
         binding.pageTitle.setText(
@@ -180,7 +191,7 @@ class CaregiverHomeActivity : AppCompatActivity() {
                 }
             },
         )
-        binding.pageMessage.visibility = if (content != null &&
+        binding.pageMessage.visibility = if (isRecords || content != null &&
             (state.destination == CaregiverDestination.SETTINGS ||
                 (state.destination == CaregiverDestination.PLANS || state.destination == CaregiverDestination.RECORDS) && elder != null)) View.GONE else View.VISIBLE
         content?.show(state.destination)
@@ -218,6 +229,21 @@ class CaregiverHomeActivity : AppCompatActivity() {
         val label = if (localDemo) (navigation as? CaregiverNavigationContext.ActiveElder)?.displayName
             else active?.elderDisplayName
         binding.currentElderValue.setText(label ?: getString(R.string.caregiver_no_current_elder), false)
+        val records = binding.c3RecordsSection
+        records.c3RecordsContext.isVisible = label != null
+        records.c3RecordsElder.text = label.orEmpty()
+        records.c3RecordsElder.contentDescription = label?.let { getString(R.string.c3_records_elder, it) }
+        records.c3RecordsRefresh.isVisible = label != null && content != null
+        records.c3RecordsEmptyContext.isVisible = label == null
+        val (title, message) = when {
+            navigation == CaregiverNavigationContext.Unavailable ->
+                R.string.c3_records_context_title to R.string.c3_records_context_message
+            state?.context is CaregiverContextState.SelectElder ->
+                R.string.c3_records_select_title to R.string.c3_records_select_message
+            else -> R.string.c3_records_connect_title to R.string.c3_records_connect_message
+        }
+        records.c3RecordsEmptyTitle.setText(title)
+        records.c3RecordsEmptyMessage.setText(message)
         binding.currentElderInput.isEnabled = options.isNotEmpty() && state?.busy != true
         binding.currentElderHint.visibility = if (localDemo && label != null) View.GONE else View.VISIBLE
         binding.currentElderHint.setText(when {
@@ -227,6 +253,17 @@ class CaregiverHomeActivity : AppCompatActivity() {
             state?.context is CaregiverContextState.NoActiveElder -> R.string.caregiver_no_active_relationship
             else -> R.string.caregiver_context_unavailable
         })
+    }
+
+    private fun renderRecordsPalette(records: Boolean) {
+        binding.root.setBackgroundColor(ContextCompat.getColor(this,
+            if (records) R.color.c3_records_background else R.color.group33_background))
+        val navigationColor = ContextCompat.getColorStateList(this,
+            if (records) R.color.c3_records_navigation else R.color.caregiver_navigation_item)
+        binding.bottomNavigation.itemIconTintList = navigationColor
+        binding.bottomNavigation.itemTextColor = navigationColor
+        binding.bottomNavigation.itemActiveIndicatorColor = ColorStateList.valueOf(ContextCompat.getColor(this,
+            if (records) R.color.c3_records_accent_surface else R.color.group33_navigation_selected))
     }
 
     override fun onStop() { binding.currentElderValue.dismissDropDown(); super.onStop() }

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="c3_records_title">服药记录</string>
+    <string name="c3_records_viewing">当前查看</string>
+    <string name="c3_records_confirmed">已确认服药记录</string>
+    <string name="c3_records_taken">已服药</string>
+    <string name="c3_records_last_sync">上次成功同步：%1$s</string>
+    <string name="c3_records_loading">正在读取服药记录…</string>
+    <string name="c3_records_taken_accessibility">%1$s，已服药，上报确认时间：%2$s</string>
+    <string name="c3_records_report_time">上报确认时间：%1$s</string>
+    <string name="c3_records_plan_time">计划时间：%1$s</string>
+    <string name="c3_records_due">待确认</string>
+    <string name="c3_records_snoozed">稍后提醒</string>
+    <string name="c3_records_missed">超时未确认</string>
+    <string name="c3_records_contact">需要联系长者</string>
+    <string name="c3_records_stale">数据可能不是最新</string>
+    <string name="c3_records_elder">当前长者：%1$s</string>
+    <string name="c3_records_switch">更换</string>
+    <string name="c3_records_switch_accessibility">前往设置选择长者</string>
+    <string name="c3_records_refresh">刷新</string>
+    <string name="c3_records_connect_title">尚未配对长者</string>
+    <string name="c3_records_connect_message">配对长者后可查看服药记录。</string>
+    <string name="c3_records_select_title">请选择长者</string>
+    <string name="c3_records_select_message">选择要查看服药记录的长者。</string>
+    <string name="c3_records_context_title">暂时无法查看记录</string>
+    <string name="c3_records_context_message">请在设置中检查账号及照护关系。</string>
+    <string name="c3_records_settings">前往设置</string>
+</resources>

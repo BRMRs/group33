@@ -122,6 +122,27 @@ class ChainOnlineFlowTest {
         return (outcome as Outcome.Success).value
     }
 
+    /**
+     * Doses from the whole-hour plans created by earlier phases stay respondable for a while.
+     * Retire them as taken before a live phase so the expected occurrence is the earliest due
+     * group instead of racing an unrelated one.
+     */
+    private suspend fun retireEarlierDoses(
+        trusted: TrustedSessionContext,
+        clock: java.time.Clock,
+        until: Long,
+    ) {
+        while (true) {
+            val snapshot = success(repository.localElderDoses(trusted, clock)).occurrences
+            val due = com.group33.medicationreminder.elder.dueElderDose(snapshot, clock) ?: return
+            if (due.plannedAt >= until) return
+            val retired = success(repository.localElderDoses(
+                trusted, clock, due to DoseActionKind.TAKEN,
+            ))
+            assertTrue("Earlier due group must accept Taken", retired.actionRecorded)
+        }
+    }
+
     @Test fun configureLanguage(): Unit = runBlocking<Unit> {
         val tag = InstrumentationRegistry.getArguments().getString("chainLanguage")
         assumeTrue("Locale setup is explicit", tag != null)
@@ -699,7 +720,13 @@ class ChainOnlineFlowTest {
                 val b = read()
                 ready()
                 val zone = java.time.ZoneId.of("Asia/Shanghai")
-                val scheduled = java.time.ZonedDateTime.now(zone).plusSeconds(100).withSecond(0).withNano(0)
+                // Earlier chain phases create whole-hour plans (08:00/09:00/19:00). Keep the live
+                // dose off the hour so it can never merge into, or queue behind, one of their
+                // groups when the chain happens to run near that wall-clock time.
+                var scheduled = java.time.ZonedDateTime.now(zone).plusSeconds(100).withSecond(0).withNano(0)
+                while (scheduled.minute == 0 || scheduled.plusMinutes(6).minute == 0) {
+                    scheduled = scheduled.plusMinutes(1)
+                }
                 val second = scheduled.plusMinutes(6)
                 check(!realClock || second.toLocalDate() == scheduled.toLocalDate()) {
                     "Real-time acceptance must not cross midnight; rerun after 00:10 Asia/Shanghai"
@@ -763,8 +790,10 @@ class ChainOnlineFlowTest {
                         .triggerDue(runtimeGroup.groupId, System.currentTimeMillis())
                 } else {
                     val dueAt = plannedAt + 1
-                    app.elderDoses.setClockForTest(java.time.Clock.fixed(
-                        java.time.Instant.ofEpochMilli(dueAt), java.time.ZoneOffset.UTC))
+                    val dueClock = java.time.Clock.fixed(
+                        java.time.Instant.ofEpochMilli(dueAt), java.time.ZoneOffset.UTC)
+                    retireEarlierDoses(trusted, dueClock, plannedAt)
+                    app.elderDoses.setClockForTest(dueClock)
                     checkNotNull(pendingAlarm).send()
                 }
                 withTimeout(45_000) {
@@ -925,6 +954,7 @@ class ChainOnlineFlowTest {
                     waitReal(nextAt, "second occurrence")
                     app.elderDoses.refresh()
                 } else {
+                    retireEarlierDoses(trusted, nextClock, nextAt)
                     app.elderDoses.setClockForTest(nextClock)
                     app.elderDoses.refresh()
                 }
@@ -1143,10 +1173,15 @@ class ChainOnlineFlowTest {
                 fun hasAcceptedText(): Boolean {
                     var found = false
                     instrumentation.runOnMainSync {
-                        val expected = activity.getString(R.string.dose_records_taken, "Live reminder fixture",
-                            activity.caregiverInstant(b.getLong("localTakenAt")))
-                        found = descendants(activity.window.decorView).filterIsInstance<TextView>()
-                            .any { it.isShown && it.text.contains(expected) }
+                        val expected = activity.getString(R.string.c3_records_taken_accessibility, "Live reminder fixture",
+                            activity.caregiverInstant(b.getLong("localTakenAt"), minutePrecision = true))
+                        found = descendants(activity.window.decorView).any { row ->
+                            row.isShown && row.id == R.id.c3_record_row && row.contentDescription == expected &&
+                                row.findViewById<TextView>(R.id.c3_record_medication).text.toString() == "Live reminder fixture" &&
+                                row.findViewById<TextView>(R.id.c3_record_time).text.toString() == activity.getString(R.string.c3_records_report_time,
+                                    activity.caregiverInstant(b.getLong("localTakenAt"), minutePrecision = true)) &&
+                                row.findViewById<TextView>(R.id.c3_record_status).text.toString() == activity.getString(R.string.c3_records_taken)
+                        }
                     }
                     return found
                 }
@@ -1154,18 +1189,20 @@ class ChainOnlineFlowTest {
                     var found = false
                     instrumentation.runOnMainSync {
                         found = descendants(activity.window.decorView).filterIsInstance<TextView>()
-                            .any { it.isShown && it.text.contains(activity.getString(R.string.c3_needs_contact)) }
+                            .any { it.isShown && it.text.contains(activity.getString(R.string.c3_records_contact)) }
                     }
                     return found
                 }
                 println("Checking accepted reports and Help follow-up on Records")
                 nav(activity, R.id.nav_records)
-                click(activity, R.string.dose_records_refresh)
+                // The redesigned Records page refreshes when it is shown; the old
+                // "Check medication records" button no longer exists in this screen.
                 waitUntil { hasAcceptedText() && hasNeedsContactText() }
                 nav(activity, R.id.nav_plans)
                 waitUntil { !hasAcceptedText() && !hasNeedsContactText() }
                 instrumentation.runOnMainSync {
-                    val removed = listOf(R.string.chain_refresh, R.string.chain_recover, R.string.dose_records_refresh)
+                    val removed = listOf(R.string.chain_refresh, R.string.chain_recover,
+                        R.string.dose_records_refresh, R.string.c3_records_refresh)
                         .map(activity::getString)
                     assertTrue(descendants(activity.window.decorView).filterIsInstance<Button>()
                         .none { it.isShown && it.text.toString() in removed })

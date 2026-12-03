@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="c3_records_primary">#FFAB5C</color>
+    <color name="c3_records_background">#FFF3E8</color>
+    <color name="c3_records_surface">#FFFFFF</color>
+    <color name="c3_records_accent_surface">#FFE1C7</color>
+    <color name="c3_records_action">#A74713</color>
+    <color name="c3_records_text">#30251F</color>
+    <color name="c3_records_supporting">#67564B</color>
+    <color name="c3_records_outline">#E9D9CB</color>
+    <color name="c3_records_disabled_surface">#E8E0D9</color>
+    <color name="c3_records_disabled_text">#756B63</color>
+    <color name="c3_records_pressed">#83350D</color>
+    <color name="c3_records_action_ripple">#1FFFFFFF</color>
+    <color name="c3_records_taken_text">#204E1C</color>
+    <color name="c3_records_taken_surface">#BCE1A7</color>
+    <dimen name="c3_records_gap">12dp</dimen>
+    <dimen name="c3_records_row_padding">20dp</dimen>
+    <dimen name="c3_records_radius">16dp</dimen>
+    <dimen name="c3_records_body">16sp</dimen>
+    <dimen name="c3_records_heading">28sp</dimen>
+    <dimen name="c3_records_supporting_size">14sp</dimen>
+
+    <string name="c3_records_title">Medication records</string>
+    <string name="c3_records_viewing">Currently viewing</string>
+    <string name="c3_records_confirmed">Confirmed medication records</string>
+    <string name="c3_records_taken">Taken</string>
+    <string name="c3_records_last_sync">Last successful sync: %1$s</string>
+    <string name="c3_records_loading">Loading medication records…</string>
+    <string name="c3_records_taken_accessibility">%1$s. Taken. Confirmed report time: %2$s</string>
+    <string name="c3_records_report_time">Confirmed report time: %1$s</string>
+    <string name="c3_records_plan_time">Planned time: %1$s</string>
+    <string name="c3_records_due">Pending confirmation</string>
+    <string name="c3_records_snoozed">Remind later</string>
+    <string name="c3_records_missed">Not confirmed in time</string>
+    <color name="c3_records_due_text">#194C7B</color>
+    <color name="c3_records_due_surface">#BEDDF5</color>
+    <color name="c3_records_snoozed_text">#59267D</color>
+    <color name="c3_records_snoozed_surface">#DFC1F2</color>
+    <color name="c3_records_missed_text">#363A40</color>
+    <color name="c3_records_missed_surface">#D7D9DC</color>
+    <string name="c3_records_contact">Contact the elder</string>
+    <string name="c3_records_stale">Data may not be up to date</string>
+    <string name="c3_records_elder">Current elder: %1$s</string>
+    <string name="c3_records_switch">Change</string>
+    <string name="c3_records_switch_accessibility">Choose an elder in Settings</string>
+    <string name="c3_records_refresh">Refresh</string>
+    <string name="c3_records_connect_title">No elder connected</string>
+    <string name="c3_records_connect_message">Pair with an elder to view medication records.</string>
+    <string name="c3_records_select_title">Choose an elder</string>
+    <string name="c3_records_select_message">Select whose medication records you want to view.</string>
+    <string name="c3_records_context_title">Records unavailable</string>
+    <string name="c3_records_context_message">Check your account and elder connection in Settings.</string>
+    <string name="c3_records_settings">Go to Settings</string>
+
+    <style name="Widget.Group33.RecordsTextAction" parent="Widget.MaterialComponents.Button.TextButton">
+        <item name="android:textColor">@color/c3_records_action_text</item>
+        <item name="android:textSize">@dimen/c3_records_body</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:minWidth">48dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="rippleColor">@color/c3_records_accent_surface</item>
+    </style>
+    <style name="Widget.Group33.RecordsPrimaryAction" parent="Widget.MaterialComponents.Button">
+        <item name="backgroundTint">@color/c3_records_button_background</item>
+        <item name="android:textColor">@color/c3_records_button_text</item>
+        <item name="rippleColor">@color/c3_records_action_ripple</item>
+        <item name="android:textSize">@dimen/c3_records_body</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="cornerRadius">12dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+    </style>
+</resources>
