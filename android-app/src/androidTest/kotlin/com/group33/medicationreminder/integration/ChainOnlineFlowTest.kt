@@ -1195,12 +1195,14 @@ class ChainOnlineFlowTest {
                 }
                 println("Checking accepted reports and Help follow-up on Records")
                 nav(activity, R.id.nav_records)
-                click(activity, R.string.dose_records_refresh)
+                // The redesigned Records page refreshes when it is shown; the old
+                // "Check medication records" button no longer exists in this screen.
                 waitUntil { hasAcceptedText() && hasNeedsContactText() }
                 nav(activity, R.id.nav_plans)
                 waitUntil { !hasAcceptedText() && !hasNeedsContactText() }
                 instrumentation.runOnMainSync {
-                    val removed = listOf(R.string.chain_refresh, R.string.chain_recover, R.string.dose_records_refresh)
+                    val removed = listOf(R.string.chain_refresh, R.string.chain_recover,
+                        R.string.dose_records_refresh, R.string.c3_records_refresh)
                         .map(activity::getString)
                     assertTrue(descendants(activity.window.decorView).filterIsInstance<Button>()
                         .none { it.isShown && it.text.toString() in removed })
