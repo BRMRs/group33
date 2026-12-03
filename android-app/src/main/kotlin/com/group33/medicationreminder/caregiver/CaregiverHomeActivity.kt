@@ -4,14 +4,12 @@ import android.content.pm.ApplicationInfo
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.View
-import android.widget.Toast
 import android.widget.ArrayAdapter
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import androidx.core.os.ConfigurationCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -22,10 +20,9 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.group33.medicationreminder.Group33Application
 import com.group33.medicationreminder.R
-import com.group33.medicationreminder.core.data.contract.Outcome
+import com.group33.medicationreminder.bindLanguagePicker
 import com.group33.medicationreminder.databinding.ActivityCaregiverHomeBinding
 import com.group33.medicationreminder.elder.photo.CaregiverPhotoTarget
-import com.group33.medicationreminder.nextLanguageChoice
 import com.group33.medicationreminder.integration.OnlineFeatureContent
 import com.group33.medicationreminder.integration.ChainUi
 import com.group33.medicationreminder.integration.SignOutStatus
@@ -60,11 +57,13 @@ class CaregiverHomeActivity : AppCompatActivity() {
     private var selectorState: ChainUi? = null
     private var elderOptions: List<CareRelationshipView> = emptyList()
     private var selectorLease: TrustedSessionContext? = null
+    private lateinit var settingsLayout: CaregiverSettingsLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityCaregiverHomeBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        settingsLayout = CaregiverSettingsLayout(binding, ::selectElder)
         WindowCompat.getInsetsController(window, binding.root).isAppearanceLightStatusBars = true
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
@@ -99,6 +98,7 @@ class CaregiverHomeActivity : AppCompatActivity() {
         if (!localDemo) content = OnlineFeatureContent.install(
             this, binding.featureContent, UserRole.CAREGIVER, newPlanAction = binding.caregiverNewPlan,
             onPendingPhotos = ::showPendingPhotoBadge,
+            openSettingsDetail = settingsLayout::open,
             capturePlanPhoto = { target, source ->
                 capturePlanPhoto.launch(CaregiverPhotoTarget.intent(this, target, source))
             },
@@ -109,7 +109,7 @@ class CaregiverHomeActivity : AppCompatActivity() {
                 CaregiverDestination.SETTINGS -> R.id.nav_settings
             }
         }
-        binding.languageButton.setOnClickListener { switchLanguage() }
+        bindLanguagePicker(binding.languageButton)
         val openSettings = View.OnClickListener {
             binding.bottomNavigation.selectedItemId = R.id.nav_settings
         }
@@ -121,6 +121,7 @@ class CaregiverHomeActivity : AppCompatActivity() {
                 repeatOnLifecycle(Lifecycle.State.STARTED) {
                     model.state.collect { state ->
                         selectorState = state
+                        if (state.signOut != SignOutStatus.IDLE) settingsLayout.closeDetail()
                         renderElderSelector(viewModel.state.value.context)
                     }
                 }
@@ -128,6 +129,7 @@ class CaregiverHomeActivity : AppCompatActivity() {
         }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (settingsLayout.closeDetail()) return
                 if (viewModel.state.value.destination == CaregiverDestination.PLANS) {
                     if (content?.backToPlanList() != true) finish()
                 }
@@ -164,9 +166,11 @@ class CaregiverHomeActivity : AppCompatActivity() {
         binding.bottomNavigation.menu.findItem(selectedItem).isChecked = true
         val isPlans = state.destination == CaregiverDestination.PLANS
         val isRecords = state.destination == CaregiverDestination.RECORDS
-        binding.caregiverHeader.isVisible = !isPlans && !isRecords
-        binding.currentElderCard.isVisible = !isPlans && !isRecords
-        binding.caregiverContextHeader.isVisible = (!isPlans && !isRecords) || localDemo
+        // The redesigned settings page owns its own profile and section rows, so the old
+        // caregiver header only belongs to the Records destination.
+        binding.caregiverHeader.isVisible = isRecords
+        binding.currentElderCard.isVisible = isRecords
+        binding.caregiverContextHeader.isVisible = isRecords || localDemo
         binding.pageTitle.isVisible = !isPlans && !isRecords
         if (isPlans || isRecords) binding.currentElderValue.dismissDropDown()
         renderRecordsPalette(isRecords)
@@ -186,7 +190,7 @@ class CaregiverHomeActivity : AppCompatActivity() {
                 CaregiverDestination.PLANS, CaregiverDestination.RECORDS -> when (state.context) {
                     CaregiverNavigationContext.Unavailable -> R.string.caregiver_context_unavailable
                     CaregiverNavigationContext.NoActiveElder -> if (isPlans)
-                        R.string.caregiver_plans_choose_elder_in_settings else R.string.caregiver_choose_or_pair_elder
+                        R.string.c1_plans_elder_needed else R.string.caregiver_choose_or_pair_elder
                     is CaregiverNavigationContext.ActiveElder -> R.string.caregiver_feature_pending
                 }
             },
@@ -194,11 +198,19 @@ class CaregiverHomeActivity : AppCompatActivity() {
         binding.pageMessage.visibility = if (isRecords || content != null &&
             (state.destination == CaregiverDestination.SETTINGS ||
                 (state.destination == CaregiverDestination.PLANS || state.destination == CaregiverDestination.RECORDS) && elder != null)) View.GONE else View.VISIBLE
+        val showElderPrompt = isPlans && content != null && elder == null
+        binding.pageMessage.gravity = android.view.Gravity.TOP or
+            if (showElderPrompt) android.view.Gravity.CENTER_HORIZONTAL
+            else android.view.Gravity.START
+        val messageParams = binding.pageMessage.layoutParams as android.widget.LinearLayout.LayoutParams
+        val topMargin = if (showElderPrompt) resources.getDimensionPixelSize(R.dimen.c1_plans_elder_prompt_inset) else 0
+        if (messageParams.topMargin != topMargin) {
+            messageParams.topMargin = topMargin
+            binding.pageMessage.layoutParams = messageParams
+        }
         content?.show(state.destination)
         binding.languageButton.visibility = if (state.destination == CaregiverDestination.SETTINGS) View.VISIBLE else View.GONE
-        val language = ConfigurationCompat.getLocales(resources.configuration)[0]?.language.orEmpty()
-        binding.languageButton.setText(if (language == "zh") R.string.language_chinese else R.string.language_english)
-        binding.languageButton.contentDescription = getString(R.string.language_switch_action)
+        settingsLayout.show(state.destination == CaregiverDestination.SETTINGS)
     }
 
     private fun renderElderSelector(navigation: CaregiverNavigationContext) {
@@ -215,15 +227,7 @@ class CaregiverHomeActivity : AppCompatActivity() {
             selectorLease = lease
             binding.currentElderValue.setAdapter(ArrayAdapter(this,
                 R.layout.caregiver_elder_dropdown_item, options.map { it.elder.displayName }))
-            binding.currentElderValue.setOnItemClickListener { _, _, position, _ ->
-                val relationship = options.getOrNull(position) ?: return@setOnItemClickListener
-                val current = featureModel(this)?.state?.value ?: return@setOnItemClickListener
-                if (lease == null || services?.trusted?.value != lease || current.busy ||
-                    current.signOut != SignOutStatus.IDLE || relationship !in current.relationships) return@setOnItemClickListener
-                featureModel(this)?.select(relationship.id)
-                Snackbar.make(binding.root, getString(R.string.chain_selected_name,
-                    relationship.elder.displayName), Snackbar.LENGTH_SHORT).show()
-            }
+            binding.currentElderValue.setOnItemClickListener { _, _, position, _ -> selectElder(position) }
         }
         val active = (state?.context as? CaregiverContextState.Active)?.context
         val label = if (localDemo) (navigation as? CaregiverNavigationContext.ActiveElder)?.displayName
@@ -246,13 +250,34 @@ class CaregiverHomeActivity : AppCompatActivity() {
         records.c3RecordsEmptyMessage.setText(message)
         binding.currentElderInput.isEnabled = options.isNotEmpty() && state?.busy != true
         binding.currentElderHint.visibility = if (localDemo && label != null) View.GONE else View.VISIBLE
-        binding.currentElderHint.setText(when {
+        val hint = when {
             localDemo && label != null -> R.string.caregiver_preview_relationship
             active != null -> R.string.caregiver_active_relationship
             state?.context is CaregiverContextState.SelectElder -> R.string.caregiver_choose_elder_above
             state?.context is CaregiverContextState.NoActiveElder -> R.string.caregiver_no_active_relationship
             else -> R.string.caregiver_context_unavailable
-        })
+        }
+        binding.currentElderHint.setText(hint)
+        settingsLayout.updateElders(
+            if (localDemo) listOfNotNull(label) else options.map { it.elder.displayName },
+            if (localDemo && label != null) 0 else
+                options.indexOfFirst { it.id == active?.relationshipId }.takeIf { it >= 0 },
+            options.isNotEmpty() && state?.busy != true,
+            hint,
+        )
+    }
+
+    private fun selectElder(position: Int) {
+        val relationship = elderOptions.getOrNull(position) ?: return
+        val model = featureModel(this) ?: return
+        val current = model.state.value
+        val trusted = (application as Group33Application).featureServices?.trusted?.value
+        if (selectorLease == null || trusted != selectorLease || current.busy ||
+            current.signOut != SignOutStatus.IDLE || relationship !in current.relationships) return
+        model.select(relationship.id)
+        settingsLayout.closeDetail()
+        Snackbar.make(binding.root, getString(R.string.chain_selected_name,
+            relationship.elder.displayName), Snackbar.LENGTH_SHORT).show()
     }
 
     private fun renderRecordsPalette(records: Boolean) {
@@ -279,22 +304,6 @@ class CaregiverHomeActivity : AppCompatActivity() {
         }
     }
     override fun onDestroy() { content?.close(); super.onDestroy() }
-
-    private fun switchLanguage() {
-        val language = ConfigurationCompat.getLocales(resources.configuration)[0]?.language.orEmpty()
-        val choice = nextLanguageChoice(language)
-        binding.languageButton.isEnabled = false
-        lifecycleScope.launch {
-            val settings = (application as Group33Application).languageSettings
-            when (settings.setChoice(choice)) {
-                is Outcome.Success -> Group33Application.applyLanguage(choice, this@CaregiverHomeActivity)
-                is Outcome.Failure -> {
-                    binding.languageButton.isEnabled = true
-                    Toast.makeText(this@CaregiverHomeActivity, R.string.language_save_failed, Toast.LENGTH_LONG).show()
-                }
-            }
-        }
-    }
 
     private companion object {
         const val DESTINATION_KEY = "caregiver_destination"

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="c1_care_settings">Care settings</string>
+    <string name="c1_care_settings_pending">Care settings · Request received</string>
+    <string name="c1_account_relationships">Account and relationships</string>
+    <string name="c1_back_to_connection">Back to connection</string>
+    <string name="c1_close_panel">Close</string>
+    <string name="c1_login_failed">Sign-in could not be completed. Try again later.</string>
+    <string name="c1_role_choice_title">Choose a role</string>
+    <string name="c1_settings_pairing">Pairing and requests</string>
+    <string name="c1_settings_relationships">Care relationships</string>
+    <string name="c1_settings_data_tools">Data and sync</string>
+    <string name="c1_test_role_elder">Elder</string>
+    <string name="c1_test_role_caregiver">Caregiver</string>
+    <string name="c1_test_sign_in_submit">Sign in</string>
+    <string name="c1_account_title">Account</string>
+    <string name="c1_elder_pairing_title">Connect a caregiver</string>
+    <string name="c1_app_settings_title">Preferences</string>
+    <string name="c1_settings_choose_elder">Select an elder</string>
+    <string name="c1_settings_current_selection">%1$s · Selected</string>
+    <string name="c1_settings_role_caregiver">Role: Caregiver</string>
+    <string name="c1_plans_manage_elder">Manage elder</string>
+    <string name="c1_plans_elder_needed">Pair with or select an elder to view their medication plans.</string>
+    <string name="c1_language_title">Language</string>
+    <string name="c1_settings_language_current">Language: %1$s. Open language choices.</string>
+    <string name="c1_settings_chinese_option">Chinese</string>
+    <string name="c1_sync_refresh_help">Get the latest information shared with you.</string>
+    <string name="c1_sync_check_submissions">Check previous submissions</string>
+    <string name="c1_sync_check_help">Check the result of actions you already sent but haven’t received confirmation for.</string>
+    <string name="c1_sync_refreshing">Refreshing shared data…</string>
+    <string name="c1_sync_checking">Checking previous submissions…</string>
+    <string name="c1_sync_action_finished">Action finished.</string>
+    <string name="c1_request_details">Request %1$d · Code expiry: %2$s</string>
+    <string name="c1_login_subtitle">Welcome</string>
+    <string name="c1_test_access">Test sign-in</string>
+    <string name="c1_test_access_hide">Hide test sign-in</string>
+    <string name="c1_relationships_title">Care relationships</string>
+</resources>

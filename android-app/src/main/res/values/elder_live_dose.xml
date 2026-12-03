@@ -12,7 +12,7 @@
     <string name="elder_reminder_exact_alarm_degraded">Reminders are enabled, but may arrive late. Allow exact alarms to improve reminder timing.</string>
     <string name="elder_allow_exact_alarms">Allow exact alarms</string>
     <string name="elder_dose_notification_channel">Medicine reminders</string>
-    <color name="group33_surface_card">#E8F1FA</color>
-    <color name="group33_outline_subtle">#C5D6EA</color>
+    <color name="group33_surface_card">@color/group33_surface</color>
+    <color name="group33_outline_subtle">#E9D9CB</color>
     <dimen name="group33_corner_lg">20dp</dimen>
 </resources>

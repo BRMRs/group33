@@ -1,0 +1,10 @@
+<resources>
+    <item name="c1_settings_pairing_row" type="id" />
+    <item name="c1_settings_relationships_row" type="id" />
+    <item name="c1_plans_manage_elder_button" type="id" />
+    <item name="c1_settings_choose_elder_row" type="id" />
+    <item name="c1_settings_care_group" type="id" />
+    <item name="c1_settings_app_group" type="id" />
+    <item name="c1_settings_preferences_row" type="id" />
+    <item name="c1_settings_back" type="id" />
+</resources>

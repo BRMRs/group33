@@ -2,7 +2,7 @@
     <string name="chain_logout">Sign out</string>
     <string name="chain_refresh">Refresh shared data</string>
     <string name="chain_recover">Check pending submissions</string>
-    <string name="chain_issue">Generate pairing code</string>
+    <string name="chain_issue">Get pairing code</string>
     <string name="chain_capture">Photograph a medicine box</string>
     <string name="chain_enter_code">Eight-digit pairing code</string>
     <string name="chain_pair">Request pairing</string>
@@ -31,7 +31,7 @@
     <string name="chain_failed">Could not complete this step. Check your connection and sign-in, then refresh or check pending submissions.</string>
     <string name="chain_pending">Submission may have reached the service. Check pending submissions before starting another one.</string>
     <string name="chain_waiting">Request sent. The Elder must accept it.</string>
-    <string name="chain_code_ready">Share the code with your caregiver.</string>
+    <string name="chain_code_ready">Show this code to your caregiver.</string>
     <string name="chain_refreshed">Authorized data refreshed.</string>
     <string name="chain_working">Working…</string>
     <string name="chain_manage_pairing">Pair or choose an Elder</string>
@@ -49,11 +49,11 @@
     <string name="chain_anonymous_login">Installation sign-in</string>
     <string name="chain_boundary">Installation-bound account for the P0 demo. Use fictional information only. This is not verified phone identity.</string>
     <string name="chain_server">Service: %1$s</string>
-    <string name="chain_name">Display name</string>
+    <string name="chain_name">Name (optional)</string>
     <string name="chain_demo_elder">Elder</string>
     <string name="chain_demo_caregiver">Caregiver</string>
     <string name="chain_login_elder">Sign in as Elder</string>
     <string name="chain_login_caregiver">Sign in as Caregiver</string>
-    <string name="chain_signed_in">Signed in. Loading authorized relationships.</string>
-    <string name="chain_fixed_role">This installation already has another role. Use a separate installation for the other role.</string>
+    <string name="chain_signed_in">Signed in. Opening your account…</string>
+    <string name="chain_fixed_role">Sign in with the role you selected first.</string>
 </resources>

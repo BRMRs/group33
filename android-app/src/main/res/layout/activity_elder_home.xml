@@ -1,72 +1,12 @@
-<?xml version="1.0" encoding="utf-8"?>
-<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
-
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:padding="32dp">
-
-    <TextView
-        android:id="@+id/elder_title"
-        style="@style/TextAppearance.Material3.HeadlineLarge"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:text="@string/elder_home_title"
-        android:textStyle="bold"
-        app:layout_constraintEnd_toStartOf="@id/elder_settings_button"
-        android:layout_marginEnd="12dp"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
-
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/elder_settings_button"
-        style="@style/Widget.Material3.Button.OutlinedButton"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:minHeight="48dp"
-        android:text="@string/caregiver_settings_title"
-        app:layout_constraintBaseline_toBaselineOf="@id/elder_title"
-        app:layout_constraintEnd_toEndOf="parent" />
-
-    <TextView
-        android:id="@+id/today_schedule_count"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="32dp"
-        android:text="@string/no_today_schedules"
-        android:textSize="24sp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/elder_title" />
-
-    <TextView
-        android:id="@+id/elder_home_hint"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="24dp"
-        android:text="@string/elder_home_hint"
-        android:textSize="18sp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/today_schedule_count" />
-
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/elder_photo_button" style="@style/Widget.Material3.Button"
-        android:layout_width="0dp" android:layout_height="wrap_content"
-        android:layout_marginTop="24dp" android:minHeight="64dp" android:textSize="18sp" android:text="@string/photo_title"
-        app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/elder_home_hint" />
-    <LinearLayout android:id="@+id/elder_dose_panel"
-        android:layout_width="0dp" android:layout_height="wrap_content"
-        android:orientation="vertical" android:visibility="gone"
-        app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/elder_photo_button" />
-    <FrameLayout android:id="@+id/feature_content"
-        android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginTop="24dp"
-        app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/elder_dose_panel" />
-</androidx.constraintlayout.widget.ConstraintLayout>
-
-
+<?xml version='1.0' encoding='utf-8'?>
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
+    <androidx.constraintlayout.widget.ConstraintLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="32dp">
+        <TextView android:id="@+id/elder_title" style="@style/TextAppearance.Material3.HeadlineLarge" android:layout_width="0dp" android:layout_height="wrap_content" android:text="@string/elder_home_title" android:textStyle="bold" app:layout_constraintEnd_toStartOf="@id/elder_settings_button" android:layout_marginEnd="12dp" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toTopOf="parent" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/elder_settings_button" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="56dp" android:text="@string/caregiver_settings_title" app:layout_constraintBaseline_toBaselineOf="@id/elder_title" app:layout_constraintEnd_toEndOf="parent"  android:textSize="18sp" />
+        <TextView android:id="@+id/today_schedule_count" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginTop="32dp" android:text="@string/no_today_schedules" android:textSize="24sp" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toBottomOf="@id/elder_title" />
+        <TextView android:id="@+id/elder_home_hint" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:text="@string/elder_home_hint" android:textSize="18sp" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toBottomOf="@id/today_schedule_count" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/elder_photo_button" style="@style/Widget.Material3.Button" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:minHeight="64dp" android:textSize="18sp" android:text="@string/photo_title" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toBottomOf="@id/elder_home_hint" android:layout_gravity="start" android:minWidth="@dimen/c1_action_min_width" android:maxWidth="@dimen/c1_action_max_width" app:cornerRadius="@dimen/c1_button_radius" app:layout_constraintHorizontal_bias="0" android:textAllCaps="false" />
+        <LinearLayout android:id="@+id/elder_dose_panel" android:layout_width="0dp" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toBottomOf="@id/elder_photo_button" />
+        <FrameLayout android:id="@+id/feature_content" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginTop="24dp" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toBottomOf="@id/elder_dose_panel" />
+    </androidx.constraintlayout.widget.ConstraintLayout>
 </androidx.core.widget.NestedScrollView>

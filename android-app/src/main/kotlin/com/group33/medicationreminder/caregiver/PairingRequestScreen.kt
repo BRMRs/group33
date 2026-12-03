@@ -5,7 +5,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.view.inputmethod.EditorInfo
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
@@ -34,22 +33,30 @@ class PairingRequestScreen(
     val view: View = binding.root
 
     init {
-        val maximumWidth = activity.resources.getDimensionPixelSize(R.dimen.group33_content_max_width)
-        val outerPadding = activity.resources.getDimensionPixelSize(R.dimen.group33_screen_padding) * 2
-        binding.pairingContent.layoutParams = FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            Gravity.CENTER_HORIZONTAL,
-        )
-        binding.root.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
-            if (right - left != oldRight - oldLeft) {
-                binding.pairingContent.layoutParams = FrameLayout.LayoutParams(
-                    minOf(right - left, maximumWidth + outerPadding),
-                    FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL,
-                )
+        val resources = activity.resources
+        val actionGap = resources.getDimensionPixelSize(R.dimen.group33_spacing_small)
+        val inlineWidth = resources.getDimensionPixelSize(R.dimen.c1_pairing_inline_min_width)
+        binding.pairingActions.addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
+            val inline = right - left >= inlineWidth && resources.configuration.fontScale < 1.3f
+            val orientation = if (inline) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+            if (binding.pairingActions.orientation == orientation) return@addOnLayoutChangeListener
+
+            binding.pairingActions.orientation = orientation
+            binding.pairingCodeLayout.layoutParams = if (inline) {
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            } else {
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            }
+            binding.pairingSubmitButton.layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                gravity = if (inline) Gravity.CENTER_VERTICAL else Gravity.END
+                if (inline) marginStart = actionGap else topMargin = actionGap
             }
         }
-        ViewCompat.setAccessibilityHeading(binding.pairingTitle, true)
+        ViewCompat.setAccessibilityHeading(binding.pairingRequestsTitle, true)
+        // Keep all eight digits legible at large system font sizes without disabling scaling.
+        binding.pairingCodeInput.letterSpacing = if (activity.resources.configuration.fontScale >= 1.5f) 0f else 0.08f
         binding.pairingNoticeCard.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         binding.pairingCodeInput.doAfterTextChanged { viewModel.setCode(it?.toString().orEmpty()) }
         binding.pairingSubmitButton.setOnClickListener { submit() }
@@ -88,6 +95,17 @@ class PairingRequestScreen(
 
         val notice = noticeResources(if (state.needsRecovery) PairingNotice.ResultUnknown else state.notice, state.lastCommandKind)
         binding.pairingNoticeCard.visibility = if (notice == null) View.GONE else View.VISIBLE
+        val noticeKind = if (state.needsRecovery) PairingNotice.ResultUnknown else state.notice
+        val errorNotice = noticeKind == PairingNotice.InvalidCode || noticeKind == PairingNotice.SessionUnavailable ||
+            noticeKind is PairingNotice.Rejected || noticeKind is PairingNotice.NotSubmitted
+        val warningNotice = noticeKind == PairingNotice.ResultUnknown || noticeKind == PairingNotice.RefreshFailed
+        binding.pairingNoticeCard.setCardBackgroundColor(activity.getColor(when {
+            errorNotice -> R.color.group33_required_field_background
+            warningNotice -> R.color.group33_warning_background
+            else -> R.color.group33_navigation_selected
+        }))
+        binding.pairingNoticeTitle.setTextColor(activity.getColor(if (errorNotice)
+            R.color.group33_error else R.color.group33_text_primary))
         notice?.let { (title, body) ->
             binding.pairingNoticeTitle.setText(title)
             binding.pairingNoticeBody.setText(body)
@@ -104,32 +122,51 @@ class PairingRequestScreen(
     }
 
     private fun addRequest(number: Int, request: PairingRequestView, busy: Boolean) {
-        val padding = (16 * activity.resources.displayMetrics.density).toInt()
+        val padding = activity.resources.getDimensionPixelSize(R.dimen.c1_settings_inset)
         val card = MaterialCardView(activity).apply {
-            radius = (12 * activity.resources.displayMetrics.density)
+            radius = activity.resources.getDimension(R.dimen.c1_card_radius)
             cardElevation = 0f
-            setCardBackgroundColor(activity.getColor(R.color.group33_surface))
+            strokeColor = activity.getColor(R.color.group33_outline_subtle)
+            strokeWidth = activity.resources.getDimensionPixelSize(R.dimen.c1_outline_width)
+            setCardBackgroundColor(activity.getColor(when (request.status) {
+                PairingRequestStatus.PENDING -> R.color.group33_warning_background
+                PairingRequestStatus.ACCEPTED -> R.color.group33_success_background
+                PairingRequestStatus.REJECTED -> R.color.group33_required_field_background
+                else -> R.color.group33_background
+            }))
         }
         val content = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(padding, padding, padding, padding)
         }
+        content.addView(TextView(activity).apply {
+            setText(statusResource(request.status))
+            setTextAppearance(R.style.TextAppearance_Group33_C1_Section)
+            setTextColor(activity.getColor(when (request.status) {
+                PairingRequestStatus.PENDING -> R.color.group33_warning
+                PairingRequestStatus.ACCEPTED -> R.color.group33_success
+                PairingRequestStatus.REJECTED -> R.color.group33_error
+                else -> R.color.group33_text_primary
+            }))
+            ViewCompat.setAccessibilityHeading(this, true)
+        })
         val status = TextView(activity).apply {
             val expiry = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT)
                 .format(java.util.Date(request.expiresAtEpochMillis))
-            text = activity.getString(R.string.pairing_request_summary, number,
-                activity.getString(statusResource(request.status)), expiry)
-            setTextAppearance(R.style.TextAppearance_Group33_Body)
+            text = activity.getString(R.string.c1_request_details, number, expiry)
+            setTextAppearance(R.style.TextAppearance_Group33_C1_Body)
             contentDescription = text
         }
         content.addView(status)
         if (request.status == PairingRequestStatus.PENDING) {
             content.addView(MaterialButton(activity).apply {
                 setText(R.string.pairing_cancel)
+                CaregiverSettingsPresentation.action(this)
                 isEnabled = !busy
-                minHeight = activity.resources.getDimensionPixelSize(R.dimen.group33_action_min_height)
                 setOnClickListener { viewModel.cancel(request.id) }
-            })
+            }, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { gravity = Gravity.END })
         }
         card.addView(content)
         binding.pairingRequestsContainer.addView(card, LinearLayout.LayoutParams(

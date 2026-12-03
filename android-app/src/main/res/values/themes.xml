@@ -1,6 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Base.Theme.Group33" parent="Theme.Material3.Light.NoActionBar" />
+    <style name="Base.Theme.Group33" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/group33_action</item>
+        <item name="colorOnPrimary">@color/group33_surface</item>
+        <item name="colorPrimaryContainer">@color/group33_navigation_selected</item>
+        <item name="colorOnPrimaryContainer">@color/group33_text_primary</item>
+        <item name="colorSecondary">@color/group33_action</item>
+        <item name="colorOnSecondary">@color/group33_surface</item>
+        <item name="colorSecondaryContainer">@color/group33_navigation_selected</item>
+        <item name="colorOnSecondaryContainer">@color/group33_text_primary</item>
+        <item name="colorSurface">@color/group33_surface</item>
+        <item name="colorOnSurface">@color/group33_text_primary</item>
+        <item name="colorOnSurfaceVariant">@color/group33_text_secondary</item>
+        <item name="colorOutline">@color/group33_outline_control</item>
+        <item name="colorOutlineVariant">@color/group33_outline_subtle</item>
+        <item name="android:colorBackground">@color/group33_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">@color/group33_background</item>
+        <item name="android:navigationBarColor">@color/group33_surface</item>
+    </style>
     <style name="Theme.Group33" parent="Base.Theme.Group33" />
     <style name="ShapeAppearanceOverlay.Group33.PlanAdd" parent="">
         <item name="cornerSize">50%</item>
