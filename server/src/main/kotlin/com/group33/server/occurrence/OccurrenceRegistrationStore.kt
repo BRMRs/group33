@@ -41,11 +41,20 @@ internal class HelpOperation(
 ) {
     override fun toString() = "HelpOperation(REDACTED)"
 }
+internal class CaregiverOutcomeOperation(
+    val request: CaregiverFollowUpOutcomeRequest,
+    val entry: CaregiverFollowUpOutcomeEntry,
+) {
+    override fun toString() = "CaregiverOutcomeOperation(REDACTED)"
+}
 
 internal interface OccurrenceRegistrationTransaction : PlanMutationTransaction {
     fun helpOperation(actionId: UUID): HelpOperation?
     fun insertHelpOperation(operation: HelpOperation)
     fun caregiverFollowUps(elderId: String): List<CaregiverFollowUpView>
+    fun caregiverOutcome(entryId: UUID): CaregiverOutcomeOperation?
+    fun caregiverOutcomes(actionId: UUID): List<CaregiverFollowUpOutcomeEntry>
+    fun insertCaregiverOutcome(operation: CaregiverOutcomeOperation)
 
     fun doseGroupOperation(key: RegistrationKey): DoseGroupOperation?
     fun insertDoseGroupOperation(key: RegistrationKey, operation: DoseGroupOperation)

@@ -130,6 +130,32 @@ internal class PostgresPairingCodeStore(
             listOf(elderId),
         ) { row -> mapper.readValue(row.getString("follow_up_payload"), CaregiverFollowUpView::class.java) }
 
+        override fun caregiverOutcome(entryId: UUID) = query(
+            "SELECT request_payload, entry_payload FROM caregiver_follow_up_outcome WHERE entry_id = ?",
+            listOf(entryId),
+        ) { row -> CaregiverOutcomeOperation(
+            mapper.readValue(row.getString("request_payload"), CaregiverFollowUpOutcomeRequest::class.java),
+            mapper.readValue(row.getString("entry_payload"), CaregiverFollowUpOutcomeEntry::class.java),
+        ) }.singleOrNull()
+
+        override fun caregiverOutcomes(actionId: UUID) = query(
+            "SELECT entry_payload FROM caregiver_follow_up_outcome WHERE action_id = ? ORDER BY revision",
+            listOf(actionId),
+        ) { row -> mapper.readValue(row.getString("entry_payload"), CaregiverFollowUpOutcomeEntry::class.java) }
+
+        override fun insertCaregiverOutcome(operation: CaregiverOutcomeOperation) {
+            check(update("""
+                INSERT INTO caregiver_follow_up_outcome
+                    (entry_id, action_id, elder_id, caregiver_id, revision, request_payload, entry_payload, received_at)
+                VALUES (?, ?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), ?)
+            """.trimIndent(), listOf(
+                UUID.fromString(operation.entry.entryId), UUID.fromString(operation.entry.followUpActionId),
+                operation.entry.elderId, operation.entry.caregiverId, operation.entry.revision,
+                mapper.writeValueAsString(operation.request), mapper.writeValueAsString(operation.entry),
+                operation.entry.receivedAtEpochMillis,
+            )) == 1)
+        }
+
         override fun doseGroupOperation(key: RegistrationKey) = query(
             "SELECT installation_id, request_payload, response_payload FROM dose_group_operation WHERE elder_id = ? AND operation_id = ?",
             listOf(key.actorId, key.operationId),
@@ -162,6 +188,18 @@ internal class PostgresPairingCodeStore(
             FROM recorded_dose_event AS recorded JOIN registered_occurrence AS occurrence ON occurrence.id = recorded.occurrence_id
         """.trimIndent()
 
+        private fun readProjectedDoseEvent(row: ResultSet): DoseEventView {
+            val occurrence = mapper.readValue(
+                row.getString("receipt_payload"), OccurrenceRegistrationReceipt::class.java).event
+            val status = row.getString("status") ?: return occurrence
+            return occurrence.copy(
+                status = com.group33.shared.model.DoseStatus.valueOf(status),
+                takenRecordedAtEpochMillis = row.getObject("taken_recorded_at", Long::class.javaObjectType),
+                snoozedUntilEpochMillis = row.getObject("snoozed_until", Long::class.javaObjectType),
+                serverUpdatedAtEpochMillis = row.getLong("server_updated_at"),
+            )
+        }
+
         override fun recordedDoseEvent(id: String) = query(
             "$recordedDoseSelect WHERE recorded.occurrence_id = ?", listOf(UUID.fromString(id)), ::readRecordedDoseEvent,
         ).singleOrNull()
@@ -180,9 +218,16 @@ internal class PostgresPairingCodeStore(
         }
 
         override fun recordedDoseEvents(elderId: String, from: String, through: String) = query(
-            "$recordedDoseSelect WHERE occurrence.elder_id = ? AND occurrence.local_date BETWEEN ? AND ?",
+            """
+                SELECT occurrence.receipt_payload, recorded.status, recorded.taken_recorded_at,
+                    recorded.snoozed_until, recorded.server_updated_at
+                FROM registered_occurrence AS occurrence
+                LEFT JOIN recorded_dose_event AS recorded ON recorded.occurrence_id = occurrence.id
+                WHERE occurrence.elder_id = ? AND occurrence.local_date BETWEEN ? AND ?
+            """.trimIndent(),
             listOf(elderId, from, through),
-        ) { readRecordedDoseEvent(it).event }
+            ::readProjectedDoseEvent,
+        )
 
         override fun registrationOperation(key: RegistrationKey) = query(
             "SELECT * FROM occurrence_registration_operation WHERE actor_id = ? AND operation_id = ?", listOf(key.actorId, key.operationId),

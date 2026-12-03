@@ -100,6 +100,7 @@ internal class PersistenceRuntimeConfiguration {
                     }
                     if (helpEnabled) {
                         s.executeQuery("SELECT action_id, elder_id, group_id, request_payload, receipt_payload, follow_up_payload, received_at FROM caregiver_follow_up LIMIT 0").close()
+                        s.executeQuery("SELECT entry_id, action_id, elder_id, caregiver_id, revision, request_payload, entry_payload, received_at FROM caregiver_follow_up_outcome LIMIT 0").close()
                     }
                 }
             }

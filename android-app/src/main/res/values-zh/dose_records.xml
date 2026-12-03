@@ -6,4 +6,10 @@
     <string name="dose_records_unavailable">暂时无法查看用药记录。</string>
     <string name="dose_records_empty">暂无已确认服药记录。</string>
     <string name="dose_records_taken">%1$s · 已服用，时间 %2$s</string>
+    <string name="caregiver_follow_up_record_outcome">登记联系结果</string>
+    <string name="caregiver_follow_up_title">联系后确认了什么？</string>
+    <string name="caregiver_follow_up_taken">已服用</string>
+    <string name="caregiver_follow_up_not_taken">未服用</string>
+    <string name="caregiver_follow_up_unable">无法确认</string>
+    <string name="caregiver_follow_up_failed">结果登记失败，请重试。</string>
 </resources>

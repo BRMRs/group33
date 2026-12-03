@@ -49,6 +49,8 @@ interface DoseEventRepository {
 interface CaregiverDashboardRepository {
     fun observeOverview(elderId: String, range: LocalDateRange): Flow<Cached<ElderOverview>>
     suspend fun refresh(elderId: String, range: LocalDateRange): Outcome<SyncSummary>
+    suspend fun recordFollowUpOutcome(elderId: String, request: CaregiverFollowUpOutcomeRequest): Outcome<CaregiverFollowUpView> =
+        Outcome.Failure(RepositoryError.Local(LocalFailureCode.SOURCE_UNAVAILABLE))
 }
 
 interface ReminderCapabilityRepository {
