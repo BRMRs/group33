@@ -1,0 +1,30 @@
+<resources>
+    <string name="c3_preview_banner">UI 模拟预览 · 全部为虚构数据 · 无真实配对</string>
+    <string name="c3_preview_debug">调试</string>
+    <string name="c3_preview_mixed">多状态记录 · 仅视觉预览</string>
+    <string name="c3_preview_settings_unavailable">本轮仅改 UI，模拟设置选择尚未接线；可在调试菜单查看长者 B。</string>
+    <string name="c3_preview_long_elder">用于检查较长姓名自动换行的示例长者王奶奶</string>
+    <string name="c3_preview_elder_a">示例长者 A</string>
+    <string name="c3_preview_elder_b">示例长者 B</string>
+    <string name="c3_preview_medication">示例药品 %1$d</string>
+    <string name="c3_preview_long_medication">用于检查自动换行的超长示例药品名称 %1$d</string>
+    <string name="c3_preview_other_page">此预览仅展示记录页，请用顶部场景菜单切换上下文。</string>
+    <string-array name="c3_records_preview_scenarios">
+        <item>01 · 尚未配对长者</item>
+        <item>02 · 已有关系，尚未选择长者</item>
+        <item>03 · 上下文不可用</item>
+        <item>04 · 首次加载→失败→刷新重试恢复</item>
+        <item>05 · 暂无已确认记录</item>
+        <item>06 · 已确认服药记录</item>
+        <item>07 · 保留旧记录，正在刷新</item>
+        <item>08 · 联系＋旧记录→刷新失败→重试恢复</item>
+        <item>09 · 数据可能过期</item>
+        <item>10 · 刷新失败，保留旧记录</item>
+        <item>11 · 无可用数据</item>
+        <item>12 · 授权撤销，记录清空</item>
+        <item>13 · 长名称与多条记录滚动</item>
+        <item>14 · 长者 A→加载→长者 B（模拟）</item>
+        <item>15 · 需要联系，暂无已确认记录</item>
+        <item>16 · 多状态记录（仅视觉预览）</item>
+    </string-array>
+</resources>

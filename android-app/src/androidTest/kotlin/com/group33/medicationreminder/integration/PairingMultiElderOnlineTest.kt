@@ -11,13 +11,14 @@ import android.widget.EditText
 import android.widget.ImageView
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.material.bottomnavigation.BottomNavigationView
-import com.google.android.material.textfield.MaterialAutoCompleteTextView
-import androidx.test.espresso.Espresso.onData
+import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
-import androidx.test.espresso.matcher.RootMatchers.isPlatformPopup
+import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
-import org.hamcrest.Matchers.equalTo
+import androidx.test.espresso.matcher.ViewMatchers.withId
+import androidx.test.espresso.matcher.ViewMatchers.withText
+import org.hamcrest.Matchers.anyOf
 import com.group33.medicationreminder.R
 import com.group33.medicationreminder.caregiver.CaregiverHomeActivity
 import com.group33.medicationreminder.caregiver.plan.PlanEditorView
@@ -62,25 +63,16 @@ class PairingMultiElderOnlineTest {
         instrumentation.runOnMainSync {
             activity.findViewById<BottomNavigationView>(R.id.bottom_navigation).selectedItemId = R.id.nav_settings
         }
-        waitFor("idle dropdown") { !model.state.value.busy }
-        waitFor("authorized dropdown option") {
-            var ready = false
-            instrumentation.runOnMainSync {
-                val selector = activity.findViewById<MaterialAutoCompleteTextView>(R.id.current_elder_value)
-                ready = selector.isShown && selector.isEnabled && (0 until (selector.adapter?.count ?: 0)).any {
-                    selector.adapter.getItem(it) == relationship.elder.displayName }
-            }
-            ready
-        }
-        instrumentation.runOnMainSync {
-            activity.findViewById<MaterialAutoCompleteTextView>(R.id.current_elder_value).showDropDown()
-        }
-        instrumentation.waitForIdleSync()
-        onData(equalTo(relationship.elder.displayName)).inRoot(isPlatformPopup()).check(matches(isDisplayed()))
+        waitFor("idle elder selector") { !model.state.value.busy }
+        onView(withId(R.id.c1_settings_choose_elder_row)).perform(scrollTo(), click())
+        val choice = onView(anyOf(withText(relationship.elder.displayName), withText(
+            activity.getString(R.string.c1_settings_current_selection, relationship.elder.displayName),
+        )))
+        choice.perform(scrollTo()).check(matches(isDisplayed()))
         if (InstrumentationRegistry.getArguments().getString("pairingPopulatedIsolation") == "true")
             capture("c1-elder-dropdown.png")
-        onData(equalTo(relationship.elder.displayName)).inRoot(isPlatformPopup()).perform(click())
-        waitFor("dropdown selected context") {
+        choice.perform(click())
+        waitFor("elder list selected context") {
             (model.state.value.context as? CaregiverContextState.Active)?.context?.relationshipId == relationship.id
         }
         instrumentation.waitForIdleSync()
@@ -136,14 +128,15 @@ class PairingMultiElderOnlineTest {
             model = checkNotNull(featureModel(activity))
         }
         waitFor("multiple authorized Elders") { model.state.value.context is CaregiverContextState.SelectElder }
-        val selector = activity.findViewById<MaterialAutoCompleteTextView>(R.id.current_elder_value)
+        val selector = activity.findViewById<View>(R.id.c1_settings_choose_elder_row)
         suspend fun choose(relationship: CareRelationshipView) = chooseElder(activity, model, relationship)
         val commands = repository.observeCommands().first().map { it.operationId }.toSet()
         choose(a); choose(b); choose(a)
         assertEquals(commands, repository.observeCommands().first().map { it.operationId }.toSet())
         instrumentation.runOnMainSync {
-            assertSame("The dropdown remains stable across selections", selector,
-                activity.findViewById<MaterialAutoCompleteTextView>(R.id.current_elder_value))
+            assertSame("The settings entry remains stable across selections", selector,
+                activity.findViewById<View>(R.id.c1_settings_choose_elder_row))
+            assertTrue(activity.findViewById<View>(R.id.c1_settings_relationships_row).performClick())
             assertEquals(1, descendants(activity.window.decorView).filterIsInstance<Button>()
                 .count { it.text.toString() == activity.getString(R.string.chain_revoke) })
             assertTrue(descendants(activity.window.decorView).filterIsInstance<Button>().single {
@@ -164,7 +157,8 @@ class PairingMultiElderOnlineTest {
         }
         instrumentation.waitForIdleSync()
         instrumentation.runOnMainSync {
-            val labels = (0 until selector.adapter.count).map { selector.adapter.getItem(it) }
+            val recordsSelector = activity.findViewById<android.widget.AutoCompleteTextView>(R.id.current_elder_value)
+            val labels = (0 until recordsSelector.adapter.count).map { recordsSelector.adapter.getItem(it) }
             assertFalse(labels.contains(a.elder.displayName))
             assertTrue(labels.contains(b.elder.displayName))
             assertEquals(activity.getString(R.string.caregiver_choose_elder_above),
@@ -174,6 +168,7 @@ class PairingMultiElderOnlineTest {
             assertEquals(activity.getString(R.string.chain_revoked), feedback.text.toString())
             assertTrue(feedback.getGlobalVisibleRect(android.graphics.Rect()))
         }
+        instrumentation.runOnMainSync { activity.onBackPressedDispatcher.onBackPressed() }
         choose(b)
         assertTrue(model.state.value.relationships.any { it.id == b.id && it.status == CareRelationshipStatus.ACTIVE })
         // Leave two active fictional Elders for the member's manual A/B selection acceptance.
@@ -279,6 +274,7 @@ class PairingMultiElderOnlineTest {
         nav(R.id.nav_settings)
         instrumentation.waitForIdleSync()
         instrumentation.runOnMainSync {
+            assertTrue(activity.findViewById<View>(R.id.c1_settings_relationships_row).performClick())
             assertTrue(descendants(activity.window.decorView).filterIsInstance<Button>().single {
                 it.text.toString() == activity.getString(R.string.chain_revoke) }.performClick())
         }

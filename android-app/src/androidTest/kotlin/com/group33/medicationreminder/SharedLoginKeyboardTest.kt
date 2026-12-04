@@ -95,7 +95,12 @@ class SharedLoginKeyboardTest {
                 onView(withId(R.id.form_submit_button)).perform(click())
                 scenario.onActivity { assertEquals(View.VISIBLE, it.findViewById<View>(R.id.login_status).visibility) }
                 androidx.test.espresso.Espresso.pressBack()
-                onView(withId(R.id.back_to_methods_button)).perform(scrollTo(), click())
+                // MIUI needs a settled scroll/IME frame before a physical tap, then a reflow frame.
+                onView(withId(R.id.back_to_methods_button)).perform(scrollTo(), settleKeyboardLayout, click(), settleKeyboardLayout)
+                scenario.onActivity { activity ->
+                    assertEquals("Back must reveal login choices after the scroll settles", View.VISIBLE,
+                        activity.findViewById<View>(R.id.login_choices).visibility)
+                }
                 onView(withId(R.id.one_tap_button)).perform(scrollTo())
                     .check(androidx.test.espresso.assertion.ViewAssertions.matches(
                         androidx.test.espresso.matcher.ViewMatchers.isDisplayed()))

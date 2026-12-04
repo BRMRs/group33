@@ -11,6 +11,8 @@ import android.view.ViewGroup
 import android.widget.*
 import androidx.core.content.FileProvider
 import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.UiController
+import androidx.test.espresso.ViewAction
 import androidx.test.espresso.action.ViewActions
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isDialog
@@ -108,6 +110,73 @@ class ChainOnlineFlowTest {
         clicked
     }
     private suspend fun ready() = withTimeout(30_000) { s.auth.observeSession().first { it.readiness == AuthReadiness.READY } }
+    private fun signInFromUi(roleId: Int) {
+        onView(withId(R.id.test_access_button)).perform(ViewActions.scrollTo(), ViewActions.click())
+        onView(withId(roleId)).perform(ViewActions.scrollTo(), ViewActions.click())
+        onView(withId(R.id.test_sign_in_submit)).perform(ViewActions.scrollTo(), ViewActions.click())
+    }
+
+    private fun elderCareAction(resource: Int) {
+        onView(withText(resource)).inRoot(isDialog())
+            .perform(settleSheet, ViewActions.scrollTo(), settleSheet, ViewActions.click())
+    }
+
+    private fun openElderCare() {
+        onView(org.hamcrest.Matchers.anyOf(
+            withText(R.string.c1_care_settings), withText(R.string.c1_care_settings_pending),
+        )).perform(ViewActions.scrollTo(), settleSheet, ViewActions.click())
+        // The care settings sheet owns the pairing/relationship actions now, so wait until its
+        // connection page is on screen before asking for a control inside it. The old pairing
+        // heading stays in the hierarchy as GONE with the same text.
+        onView(org.hamcrest.Matchers.allOf(
+            withText(R.string.c1_elder_pairing_title), isDisplayed(),
+        )).inRoot(isDialog()).check(matches(isDisplayed()))
+    }
+
+    /** Wait for bottom-sheet and nested-scroll animations before a physical test tap. */
+    private val settleSheet = object : ViewAction {
+        override fun getConstraints() = org.hamcrest.Matchers.any(View::class.java)
+        override fun getDescription() = "wait for sheet and nested-scroll animations"
+        override fun perform(uiController: UiController, view: View) {
+            uiController.loopMainThreadForAtLeast(500)
+        }
+    }
+
+    /** Opens the nested settings detail page that hosts the language control. */
+    private suspend fun openCaregiverPreferences(activity: Activity) {
+        waitUntil {
+            var opened = false
+            instrumentation.runOnMainSync {
+                activity.findViewById<View>(R.id.c1_settings_preferences_row)?.let {
+                    opened = it.isShown && it.performClick()
+                }
+            }
+            opened
+        }
+        waitUntil {
+            var shown = false
+            instrumentation.runOnMainSync {
+                shown = activity.findViewById<View>(R.id.language_button)?.isShown == true
+            }
+            shown
+        }
+    }
+
+    /** Switches the saved language through the settings detail page and its dropdown. */
+    private suspend fun switchCaregiverLanguage(activity: Activity, option: Int) {
+        openCaregiverPreferences(activity)
+        waitUntil {
+            var opened = false
+            instrumentation.runOnMainSync {
+                activity.findViewById<Button>(R.id.language_button)?.let {
+                    opened = it.isShown && it.isEnabled && it.performClick()
+                }
+            }
+            opened
+        }
+        onView(withText(option)).check(matches(isDisplayed())).perform(ViewActions.click())
+    }
+
     private suspend fun waitUntil(check: suspend () -> Boolean) = withTimeout(60_000) { while (!check()) delay(50) }
     /** Remote acceptance uses the real Server clock; never advance it past wall time. */
     private suspend fun waitReal(epochMillis: Long, label: String) {
@@ -120,6 +189,27 @@ class ChainOnlineFlowTest {
     private fun <T> success(outcome: Outcome<T>): T {
         assertTrue("Expected successful repository outcome", outcome is Outcome.Success)
         return (outcome as Outcome.Success).value
+    }
+
+    /**
+     * Doses from the whole-hour plans created by earlier phases stay respondable for a while.
+     * Retire them as taken before a live phase so the expected occurrence is the earliest due
+     * group instead of racing an unrelated one.
+     */
+    private suspend fun retireEarlierDoses(
+        trusted: TrustedSessionContext,
+        clock: java.time.Clock,
+        until: Long,
+    ) {
+        while (true) {
+            val snapshot = success(repository.localElderDoses(trusted, clock)).occurrences
+            val due = com.group33.medicationreminder.elder.dueElderDose(snapshot, clock) ?: return
+            if (due.plannedAt >= until) return
+            val retired = success(repository.localElderDoses(
+                trusted, clock, due to DoseActionKind.TAKEN,
+            ))
+            assertTrue("Earlier due group must accept Taken", retired.actionRecorded)
+        }
     }
 
     @Test fun configureLanguage(): Unit = runBlocking<Unit> {
@@ -138,7 +228,7 @@ class ChainOnlineFlowTest {
             "elder-login" -> {
                 val entry = launch()
                 assertTrue(entry is SharedLoginActivity)
-                click(entry, R.string.chain_login_elder)
+                signInFromUi(R.id.test_sign_in_elder)
                 val session = ready()
                 var original: PairingCodeView? = null
                 val transport = object : ChainHttp(BuildConfig.SERVER_URL) {
@@ -176,12 +266,15 @@ class ChainOnlineFlowTest {
                 val model = checkNotNull(featureModel(activity))
                 val before = s.commands.observeCommands().first().single { it.operationId == operationId }
                 assertEquals(OnlineCommandState.AWAITING_CONFIRMATION, before.state)
+                // A command only starts when the host is idle; let startup recovery settle first.
+                withTimeout(30_000) { model.state.first { !it.busy } }
+                openElderCare()
 
                 // Repeating Issue must not allocate a new ID or remove the durable recovery entry.
-                click(activity, R.string.chain_issue)
+                elderCareAction(R.string.chain_issue)
                 waitUntil { model.state.value.message == R.string.chain_not_submitted }
                 assertTrue(model.state.value.hasPendingPairing)
-                click(activity, R.string.chain_recover)
+                elderCareAction(R.string.chain_recover)
                 val state = withTimeout(45_000) { model.state.first { it.code != null && !it.busy } }
                 val code = checkNotNull(state.code)
                 assertTrue("Recovered code must match the original", b.getString("code") == code.code)
@@ -193,21 +286,14 @@ class ChainOnlineFlowTest {
                 assertEquals(operationId, journal.operationId)
                 assertEquals(OnlineCommandState.CONFIRMED, journal.state)
                 assertEquals(CacheState.APPLIED, journal.cacheState)
-                waitUntil {
-                    var visible = false
-                    instrumentation.runOnMainSync {
-                        visible = descendants(activity.window.decorView).filterIsInstance<TextView>()
-                            .any { it.isShown && it.text == activity.getString(R.string.chain_code, code.code) }
-                    }
-                    visible
-                }
+                onView(withText(code.code)).inRoot(isDialog()).perform(ViewActions.scrollTo()).check(matches(isDisplayed()))
                 listOf("codeId", "codeExpiry", "codeOperation", "codePid").forEach { b.remove(it) }
                 write(b)
             }
             "caregiver-request" -> {
                 val b = read(); val entry = launch()
                 assertTrue(entry is SharedLoginActivity)
-                click(entry, R.string.chain_login_caregiver)
+                signInFromUi(R.id.test_sign_in_caregiver)
                 val session = ready()
                 val activity = foreground(CaregiverHomeActivity::class.java)
                 nav(activity, R.id.nav_settings)
@@ -221,6 +307,7 @@ class ChainOnlineFlowTest {
                 instrumentation.runOnMainSync {
                     activity.findViewById<EditText>(R.id.pairing_code_input).setText(b.getString("code"))
                 }
+                click(activity, R.string.c1_settings_pairing)
                 click(activity, R.string.pairing_submit)
                 val request = withTimeout(45_000) { s.pairing.observeRequests().first { row ->
                     row.access == AccessState.AUTHORIZED && row.value.any { it.status == PairingRequestStatus.PENDING }
@@ -234,11 +321,12 @@ class ChainOnlineFlowTest {
                 write(b.put("requestId", request.id).put("caregiverId", session.user!!.id))
             }
             "elder-accept" -> {
-                val b = read(); ready(); val activity = launch()
+                val b = read(); ready(); launch()
                 success(s.pairing.refresh())
                 waitUntil { s.pairing.observeRequests().first().value.any { it.id == b.getString("requestId") } }
                 instrumentation.waitForIdleSync()
-                click(activity, R.string.chain_accept)
+                openElderCare()
+                elderCareAction(R.string.chain_accept)
                 val relationship = withTimeout(45_000) { s.pairing.observeRelationships().first { r ->
                     r.access == AccessState.AUTHORIZED && r.value.any { it.status == CareRelationshipStatus.ACTIVE }
                 } }.value.single { it.status == CareRelationshipStatus.ACTIVE }
@@ -476,7 +564,10 @@ class ChainOnlineFlowTest {
                 }
                 nav(activity, R.id.nav_settings)
                 val wasChinese = androidx.core.os.ConfigurationCompat.getLocales(activity.resources.configuration)[0]?.language == "zh"
-                click(activity, if (wasChinese) R.string.language_chinese else R.string.language_english)
+                // The redesign nests the language control in a settings detail page and its
+                // dropdown, so the old one-tap toggle no longer exists.
+                switchCaregiverLanguage(activity,
+                    if (wasChinese) R.string.language_english else R.string.c1_settings_chinese_option)
                 waitUntil {
                     activity = foreground(CaregiverHomeActivity::class.java)
                     var retained = false
@@ -486,7 +577,8 @@ class ChainOnlineFlowTest {
                     }; retained
                 }
                 assertEquals(originalScope, s.scope.value)
-                click(activity, if (wasChinese) R.string.language_english else R.string.language_chinese)
+                switchCaregiverLanguage(activity,
+                    if (wasChinese) R.string.c1_settings_chinese_option else R.string.language_english)
                 waitUntil {
                     activity = foreground(CaregiverHomeActivity::class.java)
                     var restored = false
@@ -699,7 +791,13 @@ class ChainOnlineFlowTest {
                 val b = read()
                 ready()
                 val zone = java.time.ZoneId.of("Asia/Shanghai")
-                val scheduled = java.time.ZonedDateTime.now(zone).plusSeconds(100).withSecond(0).withNano(0)
+                // Earlier chain phases create whole-hour plans (08:00/09:00/19:00). Keep the live
+                // dose off the hour so it can never merge into, or queue behind, one of their
+                // groups when the chain happens to run near that wall-clock time.
+                var scheduled = java.time.ZonedDateTime.now(zone).plusSeconds(100).withSecond(0).withNano(0)
+                while (scheduled.minute == 0 || scheduled.plusMinutes(6).minute == 0) {
+                    scheduled = scheduled.plusMinutes(1)
+                }
                 val second = scheduled.plusMinutes(6)
                 check(!realClock || second.toLocalDate() == scheduled.toLocalDate()) {
                     "Real-time acceptance must not cross midnight; rerun after 00:10 Asia/Shanghai"
@@ -763,8 +861,10 @@ class ChainOnlineFlowTest {
                         .triggerDue(runtimeGroup.groupId, System.currentTimeMillis())
                 } else {
                     val dueAt = plannedAt + 1
-                    app.elderDoses.setClockForTest(java.time.Clock.fixed(
-                        java.time.Instant.ofEpochMilli(dueAt), java.time.ZoneOffset.UTC))
+                    val dueClock = java.time.Clock.fixed(
+                        java.time.Instant.ofEpochMilli(dueAt), java.time.ZoneOffset.UTC)
+                    retireEarlierDoses(trusted, dueClock, plannedAt)
+                    app.elderDoses.setClockForTest(dueClock)
                     checkNotNull(pendingAlarm).send()
                 }
                 withTimeout(45_000) {
@@ -925,6 +1025,7 @@ class ChainOnlineFlowTest {
                     waitReal(nextAt, "second occurrence")
                     app.elderDoses.refresh()
                 } else {
+                    retireEarlierDoses(trusted, nextClock, nextAt)
                     app.elderDoses.setClockForTest(nextClock)
                     app.elderDoses.refresh()
                 }
@@ -1143,10 +1244,15 @@ class ChainOnlineFlowTest {
                 fun hasAcceptedText(): Boolean {
                     var found = false
                     instrumentation.runOnMainSync {
-                        val expected = activity.getString(R.string.dose_records_taken, "Live reminder fixture",
-                            activity.caregiverInstant(b.getLong("localTakenAt")))
-                        found = descendants(activity.window.decorView).filterIsInstance<TextView>()
-                            .any { it.isShown && it.text.contains(expected) }
+                        val expected = activity.getString(R.string.c3_records_taken_accessibility, "Live reminder fixture",
+                            activity.caregiverInstant(b.getLong("localTakenAt"), minutePrecision = true))
+                        found = descendants(activity.window.decorView).any { row ->
+                            row.isShown && row.id == R.id.c3_record_row && row.contentDescription == expected &&
+                                row.findViewById<TextView>(R.id.c3_record_medication).text.toString() == "Live reminder fixture" &&
+                                row.findViewById<TextView>(R.id.c3_record_time).text.toString() == activity.getString(R.string.c3_records_report_time,
+                                    activity.caregiverInstant(b.getLong("localTakenAt"), minutePrecision = true)) &&
+                                row.findViewById<TextView>(R.id.c3_record_status).text.toString() == activity.getString(R.string.c3_records_taken)
+                        }
                     }
                     return found
                 }
@@ -1154,27 +1260,31 @@ class ChainOnlineFlowTest {
                     var found = false
                     instrumentation.runOnMainSync {
                         found = descendants(activity.window.decorView).filterIsInstance<TextView>()
-                            .any { it.isShown && it.text.contains(activity.getString(R.string.c3_needs_contact)) }
+                            .any { it.isShown && it.text.contains(activity.getString(R.string.c3_records_contact)) }
                     }
                     return found
                 }
                 println("Checking accepted reports and Help follow-up on Records")
                 nav(activity, R.id.nav_records)
-                click(activity, R.string.dose_records_refresh)
+                // The redesigned Records page refreshes when it is shown; the old
+                // "Check medication records" button no longer exists in this screen.
                 waitUntil { hasAcceptedText() && hasNeedsContactText() }
                 nav(activity, R.id.nav_plans)
                 waitUntil { !hasAcceptedText() && !hasNeedsContactText() }
                 instrumentation.runOnMainSync {
-                    val removed = listOf(R.string.chain_refresh, R.string.chain_recover, R.string.dose_records_refresh)
+                    val removed = listOf(R.string.chain_refresh, R.string.chain_recover,
+                        R.string.dose_records_refresh, R.string.c3_records_refresh)
                         .map(activity::getString)
                     assertTrue(descendants(activity.window.decorView).filterIsInstance<Button>()
                         .none { it.isShown && it.text.toString() in removed })
                 }
             }
             "elder-revoke" -> {
-                val b = read(); ready(); val activity = launch()
+                val b = read(); ready(); launch()
                 success(s.pairing.refresh()); instrumentation.waitForIdleSync()
-                click(activity, R.string.chain_revoke)
+                openElderCare()
+                elderCareAction(R.string.c1_account_relationships)
+                elderCareAction(R.string.chain_revoke)
                 withTimeout(45_000) { s.pairing.observeRelationships().first { rows ->
                     rows.access == AccessState.AUTHORIZED && rows.value.any { it.id == b.getString("relationshipId") && it.status == CareRelationshipStatus.REVOKED }
                 } }

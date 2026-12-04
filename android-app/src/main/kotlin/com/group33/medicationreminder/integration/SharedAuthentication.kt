@@ -1,12 +1,12 @@
 package com.group33.medicationreminder.integration
 
 import android.view.ViewGroup
-import android.widget.*
+import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.*
-import com.group33.medicationreminder.BuildConfig
 import com.group33.medicationreminder.Group33Application
 import com.group33.medicationreminder.R
+import com.group33.medicationreminder.databinding.ViewTestSignInBinding
 import com.group33.medicationreminder.core.data.contract.*
 import com.group33.shared.model.UserRole
 import kotlinx.coroutines.*
@@ -41,24 +41,39 @@ internal fun installSharedAuthentication(activity: AppCompatActivity, host: View
     val model = ViewModelProvider(activity, object : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST") override fun <T : ViewModel> create(modelClass: Class<T>) = AnonymousLoginModel(services.auth) as T
     })[AnonymousLoginModel::class.java]
-    val column = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; host.addView(this) }
-    fun text(resource: Int) = TextView(activity).apply { setText(resource); textSize = 18f; column.addView(this) }
-    text(R.string.chain_anonymous_login)
-    text(R.string.chain_boundary)
-    text(R.string.chain_server).text = activity.getString(R.string.chain_server, BuildConfig.SERVER_URL)
-    val name = EditText(activity).apply { setHint(R.string.chain_name); minHeight = 56.dp(activity); column.addView(this) }
-    fun button(role: UserRole, label: Int, fallback: Int) = com.google.android.material.button.MaterialButton(activity).apply {
-        setText(label); minHeight = 56.dp(activity); column.addView(this)
-        setOnClickListener { model.login(role, name.text.toString().ifBlank { activity.getString(fallback) }) }
+    val form = ViewTestSignInBinding.inflate(activity.layoutInflater, host, true)
+    val status = form.testSignInStatus
+    form.testSignInRole.setOnCheckedChangeListener { _, checkedId ->
+        if (checkedId != View.NO_ID && status.text == activity.getString(R.string.c1_role_choice_title)) {
+            status.visibility = View.GONE
+        }
     }
-    val elder = button(UserRole.ELDER, R.string.chain_login_elder, R.string.chain_demo_elder)
-    val caregiver = button(UserRole.CAREGIVER, R.string.chain_login_caregiver, R.string.chain_demo_caregiver)
-    val status = text(R.string.chain_ready)
+    form.testSignInSubmit.setOnClickListener {
+        val role = when (form.testSignInRole.checkedRadioButtonId) {
+            R.id.test_sign_in_elder -> UserRole.ELDER
+            R.id.test_sign_in_caregiver -> UserRole.CAREGIVER
+            else -> {
+                status.setText(R.string.c1_role_choice_title)
+                status.visibility = View.VISIBLE
+                return@setOnClickListener
+            }
+        }
+        val fallback = if (role == UserRole.ELDER) R.string.chain_demo_elder else R.string.chain_demo_caregiver
+        model.login(role, form.testSignInName.text.toString().ifBlank { activity.getString(fallback) })
+    }
     activity.lifecycleScope.launch { activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
         launch { model.state.collect { state ->
-            elder.isEnabled = !state.busy; caregiver.isEnabled = !state.busy
-            status.setText(if (state.busy) R.string.chain_working else state.message)
+            form.testSignInSubmit.isEnabled = !state.busy
+            form.testSignInElder.isEnabled = !state.busy
+            form.testSignInCaregiver.isEnabled = !state.busy
+            form.testSignInName.isEnabled = !state.busy
+            status.setText(when {
+                state.busy -> R.string.chain_working
+                state.message == R.string.chain_failed -> R.string.c1_login_failed
+                else -> state.message
+            })
+            status.visibility = if (!state.busy && state.message == R.string.chain_ready)
+                View.GONE else View.VISIBLE
         } }
     } }
 }
-private fun Int.dp(activity: AppCompatActivity) = (this * activity.resources.displayMetrics.density).toInt()

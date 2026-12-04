@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <com.google.android.material.textfield.TextInputLayout
+        style="@style/Widget.Group33.C1.LoginField"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="@string/chain_name">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/test_sign_in_name"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:inputType="textPersonName"
+            android:minHeight="56dp"
+            android:textSize="18sp" />
+    </com.google.android.material.textfield.TextInputLayout>
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="@string/c1_role_choice_title"
+        android:textAppearance="@style/TextAppearance.Group33.C1.Section" />
+
+    <RadioGroup
+        android:id="@+id/test_sign_in_role"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <com.google.android.material.radiobutton.MaterialRadioButton
+            android:id="@+id/test_sign_in_elder"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="56dp"
+            android:text="@string/c1_test_role_elder"
+            android:textSize="18sp" />
+
+        <com.google.android.material.radiobutton.MaterialRadioButton
+            android:id="@+id/test_sign_in_caregiver"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="56dp"
+            android:text="@string/c1_test_role_caregiver"
+            android:textSize="18sp" />
+    </RadioGroup>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/test_sign_in_submit"
+        style="@style/Widget.Group33.C1.LoginPrimary"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="8dp"
+        android:minWidth="144dp"
+        android:text="@string/c1_test_sign_in_submit"
+        android:textSize="18sp" />
+
+    <TextView
+        android:id="@+id/test_sign_in_status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:accessibilityLiveRegion="polite"
+        android:gravity="center"
+        android:textAppearance="@style/TextAppearance.Group33.Supporting"
+        android:visibility="gone" />
+</LinearLayout>

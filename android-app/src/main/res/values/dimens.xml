@@ -8,4 +8,16 @@
     <dimen name="group33_spacing_small">8dp</dimen>
     <dimen name="group33_spacing_medium">12dp</dimen>
     <dimen name="group33_elevation_flat">0dp</dimen>
+    <dimen name="c1_settings_inset">16dp</dimen>
+    <dimen name="c1_section_gap">20dp</dimen>
+    <dimen name="c1_card_radius">20dp</dimen>
+    <dimen name="c1_button_radius">12dp</dimen>
+    <dimen name="c1_outline_width">1dp</dimen>
+    <dimen name="c1_login_max_width">368dp</dimen>
+    <dimen name="c1_login_logo_size">112dp</dimen>
+    <dimen name="c1_settings_max_width">520dp</dimen>
+    <dimen name="c1_pairing_inline_min_width">380dp</dimen>
+    <dimen name="c1_plans_elder_prompt_inset">48dp</dimen>
+    <dimen name="c1_action_min_width">176dp</dimen>
+    <dimen name="c1_action_max_width">280dp</dimen>
 </resources>

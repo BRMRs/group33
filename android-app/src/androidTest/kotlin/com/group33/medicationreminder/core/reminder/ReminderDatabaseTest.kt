@@ -109,4 +109,26 @@ class ReminderDatabaseTest {
         assertEquals(-1L, dao.insertAlarmEvent(event.copy(firedAtEpochMillis = planned + 10)))
         assertEquals(listOf(event), dao.alarmEvents(id))
     }
+
+    @Test fun regroupedOccurrenceMovesToItsNewGroupInsteadOfAborting() = runBlocking {
+        val split = testRegistration("dose", planned, deadline, medicineCount = 2)
+        assertTrue(dao.insertTestRegistration(split))
+        // A later snapshot regroups the same dose identity at a new planned time.
+        val moved = testRegistration("dose-1", planned + 60_000)
+        assertTrue(dao.insertTestRegistration(moved))
+        assertEquals(listOf("dose-2"),
+            checkNotNull(dao.registration(split.group.groupId)).occurrences.map { it.planId })
+        assertEquals("dose-1", checkNotNull(dao.registration(moved.group.groupId)).occurrences.single().planId)
+        assertEquals(2, dao.active().size)
+    }
+
+    @Test fun regroupedSingleOccurrenceExpiresTheSupersededGroup() = runBlocking {
+        val stale = testRegistration("dose", planned)
+        assertTrue(dao.insertTestRegistration(stale))
+        val moved = testRegistration("dose", planned + 60_000)
+        assertTrue(dao.insertTestRegistration(moved))
+        assertEquals(ReminderState.EXPIRED.name, dao.find(stale.group.groupId)?.state)
+        assertEquals(listOf(moved.group.groupId), dao.active().map { it.groupId })
+        assertEquals("dose", dao.registration(moved.group.groupId)?.occurrences?.single()?.planId)
+    }
 }

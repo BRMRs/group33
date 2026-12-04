@@ -191,6 +191,17 @@ internal interface ReminderDao {
     @Transaction
     suspend fun insertRegistration(group: ReminderGroupRow, occurrences: List<ReminderOccurrenceRow>): Boolean {
         if (insertGroup(group) == -1L) return false
+        // A newer snapshot can regroup an occurrence that an earlier group still owns, for
+        // example when two plans start sharing a planned time. The occurrence identity is
+        // global per scope, so move it instead of aborting the whole registration.
+        val occurrenceIds = occurrences.map { it.occurrenceId }
+        if (occurrenceIds.isNotEmpty()) {
+            val superseded = occurrenceParents(group.executionScopeId, group.groupId, occurrenceIds)
+            if (superseded.isNotEmpty()) {
+                detachOccurrences(group.executionScopeId, group.groupId, occurrenceIds)
+                superseded.forEach { if (occurrenceCount(it) == 0) cancel(it) }
+            }
+        }
         insertOccurrences(occurrences)
         return true
     }
@@ -198,6 +209,25 @@ internal interface ReminderDao {
     @Query("SELECT * FROM reminder_groups WHERE groupId = :id") suspend fun find(id: String): ReminderGroupRow?
     @Transaction @Query("SELECT * FROM reminder_groups WHERE groupId = :id")
     suspend fun registration(id: String): ReminderGroupWithOccurrences?
+
+    @Query("""
+        SELECT DISTINCT groupId FROM reminder_group_occurrences
+        WHERE executionScopeId = :scopeId AND groupId != :groupId AND occurrenceId IN (:occurrenceIds)
+    """)
+    suspend fun occurrenceParents(
+        scopeId: String,
+        groupId: String,
+        occurrenceIds: List<String>,
+    ): List<String>
+
+    @Query("""
+        DELETE FROM reminder_group_occurrences
+        WHERE executionScopeId = :scopeId AND groupId != :groupId AND occurrenceId IN (:occurrenceIds)
+    """)
+    suspend fun detachOccurrences(scopeId: String, groupId: String, occurrenceIds: List<String>)
+
+    @Query("SELECT COUNT(*) FROM reminder_group_occurrences WHERE groupId = :groupId")
+    suspend fun occurrenceCount(groupId: String): Int
 
     @Query("SELECT * FROM reminder_groups WHERE state IN ('SCHEDULED','RINGING','SNOOZED') ORDER BY plannedAtEpochMillis")
     suspend fun active(): List<ReminderGroupRow>

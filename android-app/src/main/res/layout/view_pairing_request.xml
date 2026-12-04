@@ -1,121 +1,140 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:orientation="vertical"
     android:focusableInTouchMode="true">
 
     <LinearLayout
-        android:id="@+id/pairing_content"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/c1_pairing_form_surface"
         android:orientation="vertical"
-        android:padding="@dimen/group33_screen_padding">
-
-        <TextView
-            android:id="@+id/pairing_title"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/pairing_request_title"
-            android:textAppearance="@style/TextAppearance.Group33.Title" />
+        android:padding="16dp">
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
             android:text="@string/pairing_request_intro"
-            android:textAppearance="@style/TextAppearance.Group33.Body" />
+            android:textAppearance="@style/TextAppearance.Group33.C1.Body" />
 
-        <com.google.android.material.textfield.TextInputLayout
-            android:id="@+id/pairing_code_layout"
-            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="28dp"
-            android:hint="@string/pairing_code_label">
-
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/pairing_code_input"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:digits="0123456789"
-                android:inputType="number"
-                android:imeOptions="actionDone"
-                android:maxLength="8"
-                android:minHeight="64dp"
-                android:singleLine="true"
-                android:textSize="24sp" />
-        </com.google.android.material.textfield.TextInputLayout>
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/pairing_submit_button"
-            style="@style/Widget.Group33.PrimaryAction"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:text="@string/pairing_submit"
-            android:textSize="20sp" />
-
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/pairing_notice_card"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:visibility="gone"
-            app:cardBackgroundColor="@color/group33_surface"
-            app:cardCornerRadius="12dp"
-            app:cardElevation="0dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="20dp">
-
-                <TextView
-                    android:id="@+id/pairing_notice_title"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:textAppearance="@style/TextAppearance.Group33.Title" />
-
-                <TextView
-                    android:id="@+id/pairing_notice_body"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:textAppearance="@style/TextAppearance.Group33.Body" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="32dp"
-            android:text="@string/pairing_requests_title"
-            android:textAppearance="@style/TextAppearance.Group33.Title" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/pairing_refresh_button"
-            style="@style/Widget.Group33.SecondaryAction"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="@string/pairing_refresh"
-            android:textSize="18sp" />
-
-        <TextView
-            android:id="@+id/pairing_empty_message"
+        <LinearLayout
+            android:id="@+id/pairing_actions"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="@string/pairing_requests_empty"
-            android:textAppearance="@style/TextAppearance.Group33.Body" />
+            android:gravity="center_vertical"
+            android:orientation="vertical">
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/pairing_code_layout"
+                style="@style/Widget.Group33.C1.LoginField"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="@string/pairing_code_label">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/pairing_code_input"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:digits="0123456789"
+                    android:fontFamily="monospace"
+                    android:gravity="center"
+                    android:imeOptions="actionDone"
+                    android:inputType="number"
+                    android:maxLength="8"
+                    android:minHeight="60dp"
+                    android:singleLine="true"
+                    android:textColor="@color/group33_text_primary"
+                    android:textSize="22sp" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/pairing_submit_button"
+                style="@style/Widget.Group33.C1.LoginPrimary"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="end"
+                android:layout_marginTop="8dp"
+                android:minHeight="56dp"
+                android:text="@string/pairing_submit"
+                android:textSize="16sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/pairing_notice_card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:visibility="gone"
+        app:cardCornerRadius="12dp"
+        app:cardElevation="0dp"
+        app:strokeWidth="0dp">
 
         <LinearLayout
-            android:id="@+id/pairing_requests_container"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="vertical" />
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:id="@+id/pairing_notice_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textAppearance="@style/TextAppearance.Group33.C1.Section" />
+
+            <TextView
+                android:id="@+id/pairing_notice_body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textAppearance="@style/TextAppearance.Group33.C1.Body" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/pairing_requests_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/pairing_requests_title"
+            android:textAppearance="@style/TextAppearance.Group33.C1.Section" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/pairing_refresh_button"
+            style="@style/Widget.Group33.C1.LoginQuiet"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:minHeight="48dp"
+            android:text="@string/pairing_refresh"
+            android:textSize="16sp"
+            app:icon="@drawable/ic_c1_refresh"
+            app:iconGravity="textStart" />
     </LinearLayout>
-</FrameLayout>
+
+    <TextView
+        android:id="@+id/pairing_empty_message"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingTop="4dp"
+        android:paddingBottom="12dp"
+        android:text="@string/pairing_requests_empty"
+        android:textAppearance="@style/TextAppearance.Group33.C1.Body" />
+
+    <LinearLayout
+        android:id="@+id/pairing_requests_container"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical" />
+</LinearLayout>

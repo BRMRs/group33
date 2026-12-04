@@ -54,16 +54,21 @@ class CaregiverNavigationUiTest {
             onView(withId(R.id.page_message)).check(matches(withText(R.string.caregiver_context_unavailable)))
 
             onView(withId(R.id.nav_records)).perform(click())
-            onView(withId(R.id.page_title)).check(matches(withText(R.string.caregiver_records_title)))
-            onView(withId(R.id.page_message)).check(matches(withText(R.string.caregiver_context_unavailable)))
+            onView(withId(R.id.c3_records_title)).check(matches(withText(R.string.c3_records_title)))
+            onView(withId(R.id.caregiver_header)).check(matches(not(isDisplayed())))
+            onView(withId(R.id.current_elder_card)).check(matches(not(isDisplayed())))
+            onView(withId(R.id.page_message)).check(matches(not(isDisplayed())))
+            onView(withId(R.id.c3_records_empty_title)).check(matches(withText(R.string.c3_records_context_title)))
+            onView(withId(R.id.c3_records_elder)).check(matches(not(isDisplayed())))
             scenario.onActivity { activity ->
                 assertSelectedDestination(activity, R.id.nav_records)
             }
 
-            onView(withId(R.id.nav_settings)).perform(click())
-            onView(withId(R.id.caregiver_header)).check(matches(isDisplayed()))
-            onView(withId(R.id.current_elder_card)).check(matches(isDisplayed()))
-            onView(withId(R.id.current_elder_value)).check(matches(withText(R.string.caregiver_no_current_elder)))
+            onView(withId(R.id.c3_records_settings)).perform(click())
+            onView(withId(R.id.c3_records_section)).check(matches(not(isDisplayed())))
+            onView(withId(R.id.caregiver_header)).check(matches(not(isDisplayed())))
+            onView(withId(R.id.current_elder_card)).check(matches(not(isDisplayed())))
+            onView(withId(R.id.c1_settings_choose_elder_row)).check(matches(isDisplayed()))
             scenario.onActivity { activity ->
                 assertSelectedDestination(activity, R.id.nav_settings)
                 val selector = activity.findViewById<MaterialAutoCompleteTextView>(R.id.current_elder_value)
@@ -71,7 +76,7 @@ class CaregiverNavigationUiTest {
                 assertNull("Selection must not open a text keyboard", selector.keyListener)
             }
             onView(withId(R.id.page_title)).check(matches(withText(R.string.caregiver_settings_title)))
-            onView(withId(R.id.language_button)).check(matches(isDisplayed()))
+            onView(withId(R.id.c1_settings_preferences_row)).check(matches(not(isDisplayed())))
 
             onView(withId(R.id.nav_plans)).perform(click())
             onView(withId(R.id.page_title)).check(matches(not(isDisplayed())))
@@ -83,9 +88,12 @@ class CaregiverNavigationUiTest {
 
     @Test
     fun changingLanguageFromSettingsKeepsSettingsSelected() {
-        ActivityScenario.launch<CaregiverHomeActivity>(Intent(context, CaregiverHomeActivity::class.java)).use { scenario ->
+        ActivityScenario.launch<CaregiverHomeActivity>(Intent(context, CaregiverHomeActivity::class.java)
+            .putExtra("com.group33.medicationreminder.LOCAL_NAV_DEMO", true)).use { scenario ->
             onView(withId(R.id.nav_settings)).perform(click())
+            onView(withId(R.id.language_button)).check(matches(withText(R.string.language_english)))
             onView(withId(R.id.language_button)).perform(click())
+            onView(withText("Chinese")).check(matches(isDisplayed())).perform(click())
             onView(withId(R.id.page_title)).check(matches(withText(R.string.caregiver_settings_title)))
             onView(withId(R.id.language_button)).check(matches(withText(R.string.language_chinese)))
             scenario.onActivity { activity ->
@@ -93,6 +101,9 @@ class CaregiverNavigationUiTest {
                 assertEquals("计划", activity.findViewById<BottomNavigationView>(R.id.bottom_navigation)
                     .menu.findItem(R.id.nav_plans).title.toString())
             }
+            onView(withId(R.id.language_button)).perform(click())
+            onView(withText("English")).check(matches(isDisplayed())).perform(click())
+            onView(withId(R.id.language_button)).check(matches(withText(R.string.language_english)))
         }
     }
 
@@ -104,8 +115,9 @@ class CaregiverNavigationUiTest {
             onView(withId(R.id.demo_banner)).check(matches(isDisplayed()))
             onView(withId(R.id.current_elder_card)).check(matches(not(isDisplayed())))
             onView(withId(R.id.nav_settings)).perform(click())
-            onView(withId(R.id.current_elder_value)).check(matches(withText("Demo elder")))
-            onView(withId(R.id.current_elder_hint)).check(matches(withText(R.string.caregiver_preview_relationship)))
+            onView(withId(R.id.c1_settings_choose_elder_row)).perform(click())
+            onView(withText(context.getString(R.string.c1_settings_current_selection, "Demo elder")))
+                .check(matches(isDisplayed()))
         }
     }
 

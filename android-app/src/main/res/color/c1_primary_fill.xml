@@ -1,0 +1,5 @@
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="false" android:color="@color/group33_disabled_background" />
+    <item android:state_pressed="true" android:color="@color/group33_action_pressed" />
+    <item  android:color="@color/group33_action" />
+</selector>

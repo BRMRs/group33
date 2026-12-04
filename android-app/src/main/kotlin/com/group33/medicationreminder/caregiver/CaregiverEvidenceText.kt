@@ -12,8 +12,9 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 
-internal fun Context.caregiverInstant(epochMillis: Long): String = DateTimeFormatter
-    .ofLocalizedDateTime(FormatStyle.MEDIUM)
+internal fun Context.caregiverInstant(epochMillis: Long, minutePrecision: Boolean = false): String =
+    (if (minutePrecision) DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+    else DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM))
     .withLocale(ConfigurationCompat.getLocales(resources.configuration)[0] ?: Locale.getDefault())
     .withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(epochMillis))
 

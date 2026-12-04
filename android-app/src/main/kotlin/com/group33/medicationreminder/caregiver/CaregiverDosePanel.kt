@@ -1,11 +1,16 @@
 package com.group33.medicationreminder.caregiver
 
 import android.view.View
+import android.view.LayoutInflater
+import android.graphics.Typeface
+import android.view.Gravity
+import android.util.TypedValue
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.lifecycleScope
@@ -14,8 +19,10 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.group33.medicationreminder.R
+import com.group33.medicationreminder.databinding.ItemC3RecordsEventBinding
 import com.group33.medicationreminder.core.data.contract.*
 import com.group33.shared.contract.UserView
+import com.group33.shared.contract.OccurrenceKey
 import com.group33.shared.model.DoseStatus
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -30,22 +37,42 @@ internal class CaregiverDosePanel(
     private val dashboard: CaregiverDashboardRepository,
     private val events: DoseEventRepository,
 ) {
-    init {
-        text().apply {
-            setText(R.string.dose_records_history)
-            androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
-        }
+    private val uiContext = host.context
+    private val heading = text().apply {
+        setText(R.string.c3_records_confirmed)
+        textSize = 20f
+        setTypeface(typeface, Typeface.BOLD)
+        setTextColor(ContextCompat.getColor(uiContext, R.color.c3_records_text))
+        androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
+    }
+    private val progress = text().apply {
+        setText(R.string.c3_refreshing)
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        isVisible = false
     }
     private val result = text().apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
-    private val refresh = MaterialButton(activity).apply {
-        setText(R.string.dose_records_refresh)
-        setOnClickListener { overview?.refresh() }
+    private val contact = text().apply {
+        setText(R.string.c3_records_contact)
+        setBackgroundResource(R.drawable.c3_records_notice_background)
+        val padding = uiContext.resources.getDimensionPixelSize(R.dimen.c3_records_gap)
+        setPadding(padding, padding, padding, padding)
+        isVisible = false
+    }
+    private val stale = text().apply { setText(R.string.c3_records_stale); isVisible = false }
+    private val rows = LinearLayout(uiContext).apply {
+        orientation = LinearLayout.VERTICAL
+        setBackgroundResource(R.drawable.c3_records_list_background)
         host.addView(this)
     }
     private val followUpHost = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
         host.addView(this)
     }
+    private var renderedRows: List<Pair<OccurrenceKey, String>> = emptyList()
+    private val refresh = activity.findViewById<MaterialButton>(R.id.c3_records_refresh).apply {
+        setOnClickListener { overview?.refresh() }
+    }
+    private val lastSync = activity.findViewById<TextView>(R.id.c3_records_last_sync)
     private val store = ViewModelStore()
     private var current: CaregiverElderContext? = null
     private var overview: CaregiverFeedbackViewModel? = null
@@ -53,7 +80,14 @@ internal class CaregiverDosePanel(
     private var overviewJob: Job? = null
     private var historyJob: Job? = null
 
-    private fun text() = TextView(activity).apply { textSize = 18f; host.addView(this) }
+    private fun text() = TextView(uiContext).apply {
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, uiContext.resources.getDimension(R.dimen.c3_records_body))
+        setTextColor(ContextCompat.getColor(uiContext, R.color.c3_records_supporting))
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = uiContext.resources.getDimensionPixelSize(R.dimen.c3_records_gap)
+        }
+        host.addView(this)
+    }
 
     fun show(context: CaregiverElderContext?, elder: UserView?) {
         host.isVisible = context != null && elder != null
@@ -87,17 +121,23 @@ internal class CaregiverDosePanel(
         val accepted = confirmedTakenRecords(historical.events)
         val authorized = state.access == AccessState.AUTHORIZED && cache?.access == AccessState.AUTHORIZED
         val followUps = pendingCaregiverFollowUps(cache?.value?.followUps.orEmpty())
+        val stamp = cache?.takeIf { authorized && it.hasLocalData }?.lastSuccessfulSyncAtEpochMillis
+        lastSync.isVisible = stamp != null
+        lastSync.text = stamp?.let { uiContext.getString(R.string.c3_records_last_sync,
+            uiContext.caregiverInstant(it, minutePrecision = true)) }.orEmpty()
+        
         val hasLocalData = cache?.hasLocalData == true || followUps.isNotEmpty()
+        val visibleRows = if (authorized && hasLocalData) accepted else emptyList()
+        progress.isVisible = state.isRefreshing && visibleRows.isNotEmpty()
         result.text = when {
-            !authorized || !hasLocalData -> activity.getString(
-                if (state.isRefreshing || state.isLoading) R.string.dose_records_loading else R.string.dose_records_unavailable)
-            accepted.isEmpty() -> activity.getString(R.string.dose_records_empty)
-            else -> accepted.joinToString("\n\n", transform = ::formatTaken)
+            !authorized || !hasLocalData -> uiContext.getString(
+                if (state.isRefreshing || state.isLoading) R.string.c3_records_loading else R.string.dose_records_unavailable)
+            accepted.isEmpty() && (state.isRefreshing || state.isLoading) -> uiContext.getString(R.string.c3_records_loading)
+            accepted.isEmpty() -> uiContext.getString(R.string.dose_records_empty)
+            else -> ""
         }
-        // Keep pending contact visible with the caregiver's records.
-        if (authorized && followUps.isNotEmpty()) {
-            result.append("\n" + activity.getString(R.string.c3_needs_contact))
-        }
+        // Keep pending contact visible with the caregiver's records and expose an outcome action.
+        contact.isVisible = authorized && followUps.isNotEmpty()
         followUpHost.removeAllViews()
         if (authorized) followUps.forEach { followUp ->
             followUpHost.addView(MaterialButton(activity).apply {
@@ -106,8 +146,22 @@ internal class CaregiverDosePanel(
             })
         }
         if (authorized && state.isStale) {
-            result.append("\n" + activity.getString(R.string.chain_stale))
+            stale.isVisible = true
         }
+        result.isVisible = result.text.isNotEmpty()
+        val nextRows = visibleRows.map { it.occurrence to formatTaken(it) }
+        // Refresh feedback must not replace unchanged event views or their accessibility focus.
+        if (nextRows != renderedRows) {
+            rows.removeAllViews()
+            visibleRows.forEach { event ->
+                rows.addRecordsRow(event.medicationSnapshot.displayName,
+                    uiContext.getString(R.string.c3_records_report_time,
+                        uiContext.caregiverInstant(checkNotNull(event.serverAcceptedTakenAtEpochMillis), minutePrecision = true)),
+                    formatTaken(event))
+            }
+            renderedRows = nextRows
+        }
+        rows.isVisible = nextRows.isNotEmpty()
     }
 
     private fun chooseOutcome(followUp: com.group33.shared.contract.CaregiverFollowUpView, button: MaterialButton) {
@@ -150,8 +204,8 @@ internal class CaregiverDosePanel(
     }
 
     private fun formatTaken(event: DoseEventState): String =
-        activity.getString(R.string.dose_records_taken, event.medicationSnapshot.displayName,
-            activity.caregiverInstant(checkNotNull(event.serverAcceptedTakenAtEpochMillis)))
+        uiContext.getString(R.string.c3_records_taken_accessibility, event.medicationSnapshot.displayName,
+            uiContext.caregiverInstant(checkNotNull(event.serverAcceptedTakenAtEpochMillis), minutePrecision = true))
 
     fun clear() {
         current = null
@@ -161,6 +215,77 @@ internal class CaregiverDosePanel(
         overview = null
         history = null
         result.text = ""
+        lastSync.text = ""
+        lastSync.isVisible = false
+        progress.isVisible = false
+        contact.isVisible = false
+        stale.isVisible = false
+        rows.removeAllViews()
+        renderedRows = emptyList()
+        refresh.isEnabled = false
+    }
+}
+
+/** Reusable row presentation; other status labels are supplied only by Debug visual fixtures. */
+internal fun LinearLayout.addRecordsRow(
+    medication: String,
+    time: String,
+    spokenText: String,
+    statusLabel: Int = R.string.c3_records_taken,
+    statusColor: Int = R.color.c3_records_taken_text,
+    statusSurface: Int = R.color.c3_records_taken_surface,
+): View {
+    if (childCount > 0) addView(View(context).apply {
+        setBackgroundColor(ContextCompat.getColor(context, R.color.c3_records_outline))
+    }, LinearLayout.LayoutParams(-1, resources.displayMetrics.density.toInt().coerceAtLeast(1)).apply {
+        val inset = resources.getDimensionPixelSize(R.dimen.c3_records_row_padding)
+        marginStart = inset
+        marginEnd = inset
+    })
+    val row = ItemC3RecordsEventBinding.inflate(LayoutInflater.from(context), this, false)
+    row.c3RecordMedication.text = medication
+    row.c3RecordTime.text = time
+    row.c3RecordStatus.setText(statusLabel)
+    val icon = when (statusLabel) {
+        R.string.c3_records_due -> R.drawable.ic_c3_status_due
+        R.string.c3_records_snoozed -> R.drawable.ic_c3_status_snoozed
+        R.string.c3_records_missed -> R.drawable.ic_c3_status_missed
+        else -> R.drawable.ic_c3_status_taken
+    }
+    row.c3RecordStatus.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0)
+    row.c3RecordStatus.setTextColor(ContextCompat.getColor(context, statusColor))
+    row.c3RecordStatus.backgroundTintList = android.content.res.ColorStateList.valueOf(ContextCompat.getColor(context, statusSurface))
+    row.root.contentDescription = spokenText
+    androidx.core.view.ViewCompat.setScreenReaderFocusable(row.root, true)
+    val configuration = resources.configuration
+    if (configuration.screenWidthDp / configuration.fontScale < 360) {
+        row.root.orientation = LinearLayout.VERTICAL
+        row.c3RecordDetails.layoutParams = LinearLayout.LayoutParams(-1, -2)
+        row.c3RecordStatus.layoutParams = LinearLayout.LayoutParams(-2, -2).apply {
+            gravity = Gravity.END
+            topMargin = resources.getDimensionPixelSize(R.dimen.c3_records_gap)
+        }
+    }
+    addView(row.root)
+    return row.root
+}
+
+/** Presentation-only fallback: keep title and action readable at large font sizes. */
+internal fun View.adaptRecordsHeader() {
+    val configuration = resources.configuration
+    if (configuration.screenWidthDp / configuration.fontScale >= 280) return
+    findViewById<LinearLayout>(R.id.c3_records_title_row).orientation = LinearLayout.VERTICAL
+    findViewById<TextView>(R.id.c3_records_title).layoutParams = LinearLayout.LayoutParams(-1, -2)
+    findViewById<MaterialButton>(R.id.c3_records_refresh).layoutParams = LinearLayout.LayoutParams(-2, -2).apply {
+        gravity = Gravity.END
+        topMargin = resources.getDimensionPixelSize(R.dimen.c3_records_gap)
+    }
+    findViewById<LinearLayout>(R.id.c3_records_context).apply {
+        orientation = LinearLayout.VERTICAL
+        getChildAt(0).layoutParams = LinearLayout.LayoutParams(-1, -2)
+    }
+    findViewById<MaterialButton>(R.id.c3_records_switch).layoutParams = LinearLayout.LayoutParams(-2, -2).apply {
+        gravity = Gravity.END
     }
 }
 

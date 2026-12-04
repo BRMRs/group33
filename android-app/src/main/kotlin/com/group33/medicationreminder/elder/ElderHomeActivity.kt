@@ -25,6 +25,33 @@ class ElderHomeActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityElderHomeBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        if (resources.configuration.fontScale > 1.2f && resources.configuration.screenWidthDp <= 400) {
+            // Preserve system text scaling: give the heading its own row on narrow displays.
+            val headerLayout = binding.elderTitle.parent as androidx.constraintlayout.widget.ConstraintLayout
+            androidx.constraintlayout.widget.ConstraintSet().apply {
+                clone(headerLayout)
+                clear(R.id.elder_title, androidx.constraintlayout.widget.ConstraintSet.END)
+                connect(R.id.elder_title, androidx.constraintlayout.widget.ConstraintSet.END,
+                    androidx.constraintlayout.widget.ConstraintSet.PARENT_ID, androidx.constraintlayout.widget.ConstraintSet.END)
+                clear(R.id.elder_settings_button, androidx.constraintlayout.widget.ConstraintSet.BASELINE)
+                connect(R.id.elder_settings_button, androidx.constraintlayout.widget.ConstraintSet.TOP,
+                    R.id.elder_title, androidx.constraintlayout.widget.ConstraintSet.BOTTOM,
+                    resources.getDimensionPixelSize(R.dimen.group33_spacing_small))
+                connect(R.id.today_schedule_count, androidx.constraintlayout.widget.ConstraintSet.TOP,
+                    R.id.elder_settings_button, androidx.constraintlayout.widget.ConstraintSet.BOTTOM,
+                    resources.getDimensionPixelSize(R.dimen.group33_screen_padding))
+                applyTo(headerLayout)
+            }
+        }
+        // Keep tablet actions and C1 identity/pairing content at a readable width.
+        val contentColumn = binding.root.getChildAt(0)
+        binding.root.addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
+            val width = minOf(right - left, resources.getDimensionPixelSize(R.dimen.c1_settings_max_width))
+            if (width > 0 && contentColumn.layoutParams.width != width) {
+                contentColumn.layoutParams = android.widget.FrameLayout.LayoutParams(width,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER_HORIZONTAL)
+            }
+        }
         androidx.core.view.WindowCompat.getInsetsController(window, binding.root).isAppearanceLightStatusBars = true
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
             val bars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars())
