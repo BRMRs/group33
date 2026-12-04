@@ -14,6 +14,7 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.group33.medicationreminder.R
 import com.group33.medicationreminder.core.data.contract.*
+import com.group33.medicationreminder.core.reminder.stableReminderId
 import com.group33.medicationreminder.integration.ChainUi
 import com.group33.shared.contract.*
 import com.group33.shared.model.DoseStatus
@@ -253,7 +254,7 @@ class CaregiverRecordsRoundTwoTest {
         fun addContact() {
             overview.value = overview.value.copy(value = overview.value.value.copy(followUps = listOf(
                 CaregiverFollowUpView(java.util.UUID.randomUUID().toString(), "group", elder.id,
-                    listOf("isolated-event"), now, now))))
+                    listOf(occurrence.stableReminderId()), now, now))))
         }
         override suspend fun recordFollowUpOutcome(elderId: String, request: CaregiverFollowUpOutcomeRequest): Outcome<CaregiverFollowUpView> {
             submissions += request.outcome

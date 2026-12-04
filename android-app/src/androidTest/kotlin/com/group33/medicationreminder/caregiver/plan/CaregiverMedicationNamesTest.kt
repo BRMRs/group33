@@ -12,7 +12,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class CaregiverMedicationNamesTest {
     @Test
-    fun displaysKnownProductsInEnglishAndKeepsTheOriginalInChinese() {
+    fun keepsOriginalProductNamesInBothLanguages() {
         val english = names(Locale.US)
         val chinese = names(Locale.SIMPLIFIED_CHINESE)
         val products = mapOf(
@@ -20,9 +20,9 @@ class CaregiverMedicationNamesTest {
             "999感冒灵颗粒" to "999 Ganmaoling Granules",
             "泰诺酚麻美敏片" to "Tylenol (Fenmameimin Tablets)",
         )
-        for ((stored, displayed) in products) {
+        for ((stored, _) in products) {
             val medication = medication(stored)
-            assertEquals(displayed, english.display(medication))
+            assertEquals(stored, english.display(medication))
             assertEquals(stored, chinese.display(medication))
             assertEquals(stored, medication.displayName)
         }

@@ -3,4 +3,5 @@
     <string name="c3_contacts_item">%1$s\n求助时间：%2$s</string>
     <string name="c3_contacts_confirm">确认登记</string>
     <string name="c3_contacts_back">返回求助事项</string>
+    <string name="c3_records_server_state">服务端已接受的状态 · %1$s</string>
 </resources>
