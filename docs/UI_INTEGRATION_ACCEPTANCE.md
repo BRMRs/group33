@@ -90,3 +90,10 @@ names remain exactly as entered in both languages.
 Still required: final changed-tree checks after the navigation fixes, independent
 reviewer confirmation, non-author approval and current-revision CI before merge.
 Local fixtures do not certify remote-server acceptance or human TalkBack use.
+
+Final-head CI exposed a stale Records assertion in `caregiver-sees-taken`: the
+first 19 real phases passed, then the test still expected the old row time and
+accessibility wording. The assertion now checks the new server-accepted source
+label while retaining medication/status and exact accepted-time verification.
+ReleaseAcceptance application/test APKs and Server bootJar rebuilt successfully;
+the corrected full chain still needs its own passing CI result.

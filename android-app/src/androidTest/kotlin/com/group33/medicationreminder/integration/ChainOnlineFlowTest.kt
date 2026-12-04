@@ -1248,13 +1248,15 @@ class ChainOnlineFlowTest {
                 fun hasAcceptedText(): Boolean {
                     var found = false
                     instrumentation.runOnMainSync {
-                        val expected = activity.getString(R.string.c3_records_taken_accessibility, "Live reminder fixture",
+                        val reportTime = activity.getString(R.string.c3_records_report_time,
                             activity.caregiverInstant(b.getLong("localTakenAt"), minutePrecision = true))
+                        val sourcedTime = activity.getString(R.string.c3_records_server_state, reportTime)
+                        val expected = listOf("Live reminder fixture", activity.getString(R.string.c3_records_taken),
+                            sourcedTime).joinToString(". ")
                         found = descendants(activity.window.decorView).any { row ->
                             row.isShown && row.id == R.id.c3_record_row && row.contentDescription == expected &&
                                 row.findViewById<TextView>(R.id.c3_record_medication).text.toString() == "Live reminder fixture" &&
-                                row.findViewById<TextView>(R.id.c3_record_time).text.toString() == activity.getString(R.string.c3_records_report_time,
-                                    activity.caregiverInstant(b.getLong("localTakenAt"), minutePrecision = true)) &&
+                                row.findViewById<TextView>(R.id.c3_record_time).text.toString() == sourcedTime &&
                                 row.findViewById<TextView>(R.id.c3_record_status).text.toString() == activity.getString(R.string.c3_records_taken)
                         }
                     }
