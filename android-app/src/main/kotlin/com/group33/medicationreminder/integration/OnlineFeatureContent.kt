@@ -3,8 +3,10 @@ package com.group33.medicationreminder.integration
 import android.content.DialogInterface
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.PopupMenu
@@ -71,6 +73,8 @@ internal class OnlineFeatureContent private constructor(
         ?.let(CaregiverPhotoInboxBinding::bind)
     private val photoTriage by lazy { CaregiverPhotoTriage(activity) }
     private val planTimeZones by lazy { PlanTimeZoneSettings(activity) }
+    private val planDoseText by lazy { PlanDoseText(activity) }
+    private val medicationNames by lazy { CaregiverMedicationNames(activity) }
     private var photoFeedback: Snackbar? = null
     private var deleteConfirmation: androidx.appcompat.app.AlertDialog? = null
     private var photoSourceChoice: androidx.appcompat.app.AlertDialog? = null
@@ -562,7 +566,8 @@ internal class OnlineFeatureContent private constructor(
                 }
                 editor.bind(activity, active.elderDisplayName, viewed?.metadata, viewed?.bitmap,
                     ZoneId.systemDefault().id, null, form, save,
-                    planTimeZone = original?.executionTimeZoneId ?: zone, storedInput = original) {
+                    planTimeZone = original?.executionTimeZoneId ?: zone, storedInput = original,
+                    displayedStoredName = existing?.medication?.let(medicationNames::display)) {
                     returnToPlansAfterSave(key, active, viewed?.metadata?.id)
                 }
                 scrollTo(editor)
@@ -798,6 +803,10 @@ internal class OnlineFeatureContent private constructor(
         }
         if (mode == CaregiverPhotoInbox.PENDING && photo.access == AccessState.AUTHORIZED && photo.photos.isNotEmpty()) {
             planAction(messages, R.string.c2_ui_view_all_photos) { openPhotoInbox(CaregiverPhotoInbox.ALL) }
+                .updateLayoutParams<LinearLayout.LayoutParams> {
+                    width = WRAP_CONTENT
+                    gravity = Gravity.CENTER_HORIZONTAL
+                }
         }
         if (photo.isStale && photo.hasLocalData) text(messages, R.string.chain_stale)
         renderSharedDataRetry(state, messages)
@@ -850,7 +859,7 @@ internal class OnlineFeatureContent private constructor(
         val plans = state.browser.items.filter { it.medicationId in medications }
         val entries = plans.map { plan ->
             activity.getString(R.string.c2_ui_photo_linked_plan_entry,
-                medications.getValue(plan.medicationId).displayName, plan.localTimes.sorted().joinToString(", "))
+                medicationNames.display(medications.getValue(plan.medicationId)), plan.localTimes.sorted().joinToString(", "))
         }
         MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.c2_ui_photo_linked_plans)
@@ -935,14 +944,14 @@ internal class OnlineFeatureContent private constructor(
 
     private fun renderMedicationCard(entry: ManagedPlan, context: CaregiverElderContext) {
         val plan = entry.plan
-        val name = entry.medication.displayName
+        val name = medicationNames.display(entry.medication)
         val card = CaregiverPlanCardBinding.inflate(activity.layoutInflater, data, true)
         card.c2ManagedMedicationTitle.text = name
 
         val times = plan.localTimes.sorted()
         val doseLines = times.take(3).map { time ->
-            activity.getString(R.string.c2_editor_timed_dose_detail, time,
-                plan.dosageByTime?.get(time) ?: entry.medication.dosageText)
+            val storedDose = plan.dosageByTime?.get(time) ?: entry.medication.dosageText
+            activity.getString(R.string.c2_editor_timed_dose_detail, time, planDoseText.display(storedDose))
         }
         val extraTimes = (times.size - doseLines.size).takeIf { it > 0 }?.let {
             activity.resources.getQuantityString(R.plurals.c2_manage_plan_extra_times, it, it)

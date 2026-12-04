@@ -24,6 +24,7 @@ import com.group33.medicationreminder.core.data.contract.*
 import com.group33.shared.contract.UserView
 import com.group33.shared.contract.OccurrenceKey
 import com.group33.shared.model.DoseStatus
+import com.group33.medicationreminder.core.reminder.stableReminderId
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.UUID
@@ -79,6 +80,15 @@ internal class CaregiverDosePanel(
     private var history: CaregiverHistoryViewModel? = null
     private var overviewJob: Job? = null
     private var historyJob: Job? = null
+    private var contactDialog: androidx.appcompat.app.AlertDialog? = null
+    private var outcomeDialog: androidx.appcompat.app.AlertDialog? = null
+    private var pendingContacts = emptyList<com.group33.shared.contract.CaregiverFollowUpView>()
+    private var contactEvents = emptyList<DoseEventState>()
+    private var bindingGeneration = Any()
+    private val submittingContacts = mutableSetOf<Pair<RepositoryScope, String>>()
+    private data class OutcomeRequestKey(val scope: RepositoryScope, val actionId: String,
+        val revision: Int, val outcome: com.group33.shared.contract.CaregiverFollowUpOutcome)
+    private val outcomeRequests = mutableMapOf<OutcomeRequestKey, com.group33.shared.contract.CaregiverFollowUpOutcomeRequest>()
 
     private fun text() = TextView(uiContext).apply {
         setTextSize(TypedValue.COMPLEX_UNIT_PX, uiContext.resources.getDimension(R.dimen.c3_records_body))
@@ -118,7 +128,7 @@ internal class CaregiverDosePanel(
         val historical = history?.state?.value ?: return
         refresh.isEnabled = !state.isRefreshing
         val cache = state.overview
-        val accepted = confirmedTakenRecords(historical.events)
+        val accepted = recordsHistory(historical.events)
         val authorized = state.access == AccessState.AUTHORIZED && cache?.access == AccessState.AUTHORIZED
         val followUps = pendingCaregiverFollowUps(cache?.value?.followUps.orEmpty())
         val stamp = cache?.takeIf { authorized && it.hasLocalData }?.lastSuccessfulSyncAtEpochMillis
@@ -138,26 +148,31 @@ internal class CaregiverDosePanel(
         }
         // Keep pending contact visible with the caregiver's records and expose an outcome action.
         contact.isVisible = authorized && followUps.isNotEmpty()
+        pendingContacts = if (authorized) followUps else emptyList()
+        contactEvents = if (authorized) historical.events else emptyList()
+        if (!authorized) {
+            contactDialog?.dismiss()
+            outcomeDialog?.dismiss()
+        }
         followUpHost.removeAllViews()
-        if (authorized) followUps.forEach { followUp ->
-            followUpHost.addView(MaterialButton(activity).apply {
-                setText(R.string.caregiver_follow_up_record_outcome)
-                setOnClickListener { chooseOutcome(followUp, this) }
+        if (pendingContacts.isNotEmpty()) {
+            followUpHost.addView(MaterialButton(uiContext).apply {
+                text = uiContext.getString(R.string.c3_contacts_count, pendingContacts.size)
+                layoutParams = LinearLayout.LayoutParams(-2, -2)
+                setOnClickListener { showContacts() }
             })
         }
-        if (authorized && state.isStale) {
-            stale.isVisible = true
-        }
+        stale.isVisible = authorized && state.isStale
         result.isVisible = result.text.isNotEmpty()
-        val nextRows = visibleRows.map { it.occurrence to formatTaken(it) }
+        val nextRows = visibleRows.map { it.occurrence to formatRecord(it) }
         // Refresh feedback must not replace unchanged event views or their accessibility focus.
         if (nextRows != renderedRows) {
             rows.removeAllViews()
             visibleRows.forEach { event ->
+                val (label, color, surface) = recordStatus(event)
                 rows.addRecordsRow(event.medicationSnapshot.displayName,
-                    uiContext.getString(R.string.c3_records_report_time,
-                        uiContext.caregiverInstant(checkNotNull(event.serverAcceptedTakenAtEpochMillis), minutePrecision = true)),
-                    formatTaken(event))
+                    uiContext.getString(R.string.c3_records_server_state, recordTime(event)),
+                    formatRecord(event), label, color, surface)
             }
             renderedRows = nextRows
         }
@@ -165,6 +180,7 @@ internal class CaregiverDosePanel(
     }
 
     private fun chooseOutcome(followUp: com.group33.shared.contract.CaregiverFollowUpView, button: MaterialButton) {
+        if ((current?.scope to followUp.actionId) in submittingContacts) return
         val values = arrayOf(
             com.group33.shared.contract.CaregiverFollowUpOutcome.TAKEN,
             com.group33.shared.contract.CaregiverFollowUpOutcome.NOT_TAKEN,
@@ -175,10 +191,78 @@ internal class CaregiverDosePanel(
             activity.getString(R.string.caregiver_follow_up_not_taken),
             activity.getString(R.string.caregiver_follow_up_unable),
         )
-        MaterialAlertDialogBuilder(activity)
-            .setTitle(R.string.caregiver_follow_up_title)
-            .setItems(labels) { _, index -> submitOutcome(followUp, values[index], button) }
-            .setNegativeButton(android.R.string.cancel, null)
+        var selection = -1
+        val content = ContactDialogContent(activity)
+        content.heading(activity.getString(R.string.caregiver_follow_up_title))
+        content.medication(contactLabel(followUp))
+        val choices = android.widget.RadioGroup(activity)
+        labels.forEachIndexed { index, label ->
+            choices.addView(com.google.android.material.radiobutton.MaterialRadioButton(activity).apply {
+                id = View.generateViewId()
+                tag = index
+                text = label
+                minHeight = resources.getDimensionPixelSize(R.dimen.group33_touch_min_height)
+                setTextAppearance(R.style.TextAppearance_Group33_C1_Body)
+                buttonTintList = android.content.res.ColorStateList.valueOf(
+                    ContextCompat.getColor(activity, R.color.group33_action))
+                setOnCheckedChangeListener { _, selected ->
+                    setBackgroundColor(ContextCompat.getColor(activity,
+                        if (selected) R.color.group33_navigation_selected else R.color.group33_background))
+                }
+            }, android.widget.RadioGroup.LayoutParams(-1, -2))
+        }
+        content.column.addView(choices)
+        val confirm = content.action(R.string.c3_contacts_confirm, primary = true) {
+            val latest = pendingContacts.firstOrNull { it.actionId == followUp.actionId }
+            outcomeDialog?.dismiss()
+            if (selection >= 0 && latest?.revision == followUp.revision && (current?.scope to followUp.actionId) !in submittingContacts) {
+                submitOutcome(followUp, values[selection], button)
+            } else showContacts()
+        }.apply { isEnabled = false }
+        content.action(R.string.c3_contacts_back) {
+            outcomeDialog?.dismiss()
+            showContacts()
+        }
+        choices.setOnCheckedChangeListener { group, checked ->
+            selection = group.findViewById<View>(checked).tag as Int
+            confirm.isEnabled = true
+        }
+        outcomeDialog = MaterialAlertDialogBuilder(activity)
+            .setBackground(android.graphics.drawable.ColorDrawable(ContextCompat.getColor(activity, R.color.group33_background)))
+            .setView(content.view)
+            .create().also { dialog ->
+                dialog.setOnCancelListener { if (current != null) showContacts() }
+                dialog.show()
+            }
+    }
+
+    private fun contactLabel(followUp: com.group33.shared.contract.CaregiverFollowUpView): String {
+        val names = contactEvents.filter { it.occurrence.stableReminderId() in followUp.occurrenceIds }
+            .map { it.medicationSnapshot.displayName }.distinct()
+        return uiContext.getString(R.string.c3_contacts_item,
+            names.joinToString(", ").ifEmpty { uiContext.getString(R.string.caregiver_follow_up_title) },
+            uiContext.caregiverInstant(followUp.occurredAtEpochMillis, minutePrecision = true))
+    }
+
+    private fun showContacts() {
+        contactDialog?.dismiss()
+        if (pendingContacts.isEmpty()) return
+        val items = pendingContacts.toList()
+        val content = ContactDialogContent(activity)
+        content.heading(uiContext.getString(R.string.c3_contacts_count, items.size))
+        items.forEach { item ->
+            content.request(contactLabel(item)) {
+                val latest = pendingContacts.firstOrNull { it.actionId == item.actionId }
+                if (latest != null) {
+                    contactDialog?.dismiss()
+                    chooseOutcome(latest, refresh)
+                }
+            }
+        }
+        content.action(android.R.string.cancel) { contactDialog?.dismiss() }
+        contactDialog = MaterialAlertDialogBuilder(activity)
+            .setBackground(android.graphics.drawable.ColorDrawable(ContextCompat.getColor(activity, R.color.group33_background)))
+            .setView(content.view)
             .show()
     }
 
@@ -187,15 +271,33 @@ internal class CaregiverDosePanel(
         outcome: com.group33.shared.contract.CaregiverFollowUpOutcome,
         button: MaterialButton,
     ) {
+        val context = current ?: return
+        val generation = bindingGeneration
+        val submissionKey = context.scope to followUp.actionId
+        if (!submittingContacts.add(submissionKey)) return
         button.isEnabled = false
-        val request = com.group33.shared.contract.CaregiverFollowUpOutcomeRequest(
+        val requestKey = OutcomeRequestKey(context.scope, followUp.actionId, followUp.revision, outcome)
+        val request = outcomeRequests.getOrPut(requestKey) { com.group33.shared.contract.CaregiverFollowUpOutcomeRequest(
             UUID.randomUUID().toString(), followUp.actionId, outcome, null,
             System.currentTimeMillis(), followUp.revision,
-        )
+        ) }
         activity.lifecycleScope.launch {
-            when (dashboard.recordFollowUpOutcome(followUp.elderId, request)) {
-                is Outcome.Success -> Unit
+            when (val response = dashboard.recordFollowUpOutcome(followUp.elderId, request)) {
+                is Outcome.Success -> {
+                    submittingContacts.remove(submissionKey)
+                    outcomeRequests.remove(requestKey)
+                    if (bindingGeneration === generation && current == context) {
+                        pendingContacts = pendingCaregiverFollowUps(pendingContacts.map {
+                            if (it.actionId == response.value.actionId) response.value else it
+                        })
+                        button.isEnabled = true
+                        overview?.refresh()
+                        showContacts()
+                    }
+                }
                 is Outcome.Failure -> {
+                    submittingContacts.remove(submissionKey)
+                    if (bindingGeneration !== generation || current != context) return@launch
                     button.isEnabled = true
                     Toast.makeText(activity, R.string.caregiver_follow_up_failed, Toast.LENGTH_LONG).show()
                 }
@@ -203,11 +305,28 @@ internal class CaregiverDosePanel(
         }
     }
 
-    private fun formatTaken(event: DoseEventState): String =
-        uiContext.getString(R.string.c3_records_taken_accessibility, event.medicationSnapshot.displayName,
-            uiContext.caregiverInstant(checkNotNull(event.serverAcceptedTakenAtEpochMillis), minutePrecision = true))
+    private fun recordTime(event: DoseEventState): String = uiContext.getString(
+        if (event.lastAcceptedStatus == DoseStatus.TAKEN && event.serverAcceptedTakenAtEpochMillis != null)
+            R.string.c3_records_report_time else R.string.c3_records_plan_time,
+        uiContext.caregiverInstant(if (event.lastAcceptedStatus == DoseStatus.TAKEN)
+            event.serverAcceptedTakenAtEpochMillis ?: event.generationEvidence.plannedAtEpochMillis
+            else event.generationEvidence.plannedAtEpochMillis, minutePrecision = true))
+
+    private fun formatRecord(event: DoseEventState): String = listOf(
+        event.medicationSnapshot.displayName, uiContext.getString(recordStatus(event).first),
+        uiContext.getString(R.string.c3_records_server_state, recordTime(event))
+    ).joinToString(". ")
 
     fun clear() {
+        bindingGeneration = Any()
+        current = null
+        // Destination changes must not discard in-flight guards or retry identities.
+        contactDialog?.dismiss()
+        outcomeDialog?.dismiss()
+        contactDialog = null
+        outcomeDialog = null
+        pendingContacts = emptyList()
+        contactEvents = emptyList()
         current = null
         overviewJob?.cancel()
         historyJob?.cancel()
@@ -221,12 +340,13 @@ internal class CaregiverDosePanel(
         contact.isVisible = false
         stale.isVisible = false
         rows.removeAllViews()
+        followUpHost.removeAllViews()
         renderedRows = emptyList()
         refresh.isEnabled = false
     }
 }
 
-/** Reusable row presentation; other status labels are supplied only by Debug visual fixtures. */
+/** Shared row presentation for live history and visual fixtures. */
 internal fun LinearLayout.addRecordsRow(
     medication: String,
     time: String,
@@ -292,6 +412,19 @@ internal fun View.adaptRecordsHeader() {
 internal fun confirmedTakenRecords(rows: List<DoseEventState>): List<DoseEventState> = rows.filter {
     it.lastAcceptedStatus == DoseStatus.TAKEN && it.serverAcceptedTakenAtEpochMillis != null
 }.sortedByDescending { it.serverAcceptedTakenAtEpochMillis }
+
+/** Only server-accepted events that reached the reminder stage belong in Records. */
+internal fun recordsHistory(rows: List<DoseEventState>): List<DoseEventState> = rows.filter {
+    it.serverEventId != null && it.lastAcceptedStatus in setOf(DoseStatus.DUE, DoseStatus.SNOOZED, DoseStatus.MISSED, DoseStatus.TAKEN)
+}.sortedWith(compareByDescending<DoseEventState> { it.generationEvidence.plannedAtEpochMillis }
+    .thenBy { it.serverEventId })
+
+internal fun recordStatus(event: DoseEventState): Triple<Int, Int, Int> = when (event.lastAcceptedStatus) {
+    DoseStatus.DUE -> Triple(R.string.c3_records_due, R.color.c3_records_due_text, R.color.c3_records_due_surface)
+    DoseStatus.SNOOZED -> Triple(R.string.c3_records_snoozed, R.color.c3_records_snoozed_text, R.color.c3_records_snoozed_surface)
+    DoseStatus.MISSED -> Triple(R.string.c3_records_missed, R.color.c3_records_missed_text, R.color.c3_records_missed_surface)
+    else -> Triple(R.string.c3_records_taken, R.color.c3_records_taken_text, R.color.c3_records_taken_surface)
+}
 
 internal fun pendingCaregiverFollowUps(rows: List<com.group33.shared.contract.CaregiverFollowUpView>) =
     rows.filter { it.state == com.group33.shared.contract.CaregiverFollowUpState.NEEDS_CONTACT }

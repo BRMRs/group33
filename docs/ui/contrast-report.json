@@ -1,0 +1,107 @@
+[
+  {
+    "foreground": "group33_surface",
+    "background": "group33_action",
+    "ratio": 5.9092,
+    "required": 4.5,
+    "passed": true
+  },
+  {
+    "foreground": "group33_text_primary",
+    "background": "group33_background",
+    "ratio": 13.6427,
+    "required": 4.5,
+    "passed": true
+  },
+  {
+    "foreground": "group33_text_secondary",
+    "background": "group33_surface",
+    "ratio": 6.9781,
+    "required": 4.5,
+    "passed": true
+  },
+  {
+    "foreground": "group33_text_secondary",
+    "background": "group33_background",
+    "ratio": 6.3924,
+    "required": 4.5,
+    "passed": true
+  },
+  {
+    "foreground": "group33_text_primary",
+    "background": "group33_brand_accent",
+    "ratio": 7.9652,
+    "required": 4.5,
+    "passed": true
+  },
+  {
+    "foreground": "group33_action",
+    "background": "group33_navigation_selected",
+    "ratio": 4.7405,
+    "required": 4.5,
+    "passed": true
+  },
+  {
+    "foreground": "group33_outline_control",
+    "background": "group33_surface",
+    "ratio": 4.0004,
+    "required": 3,
+    "passed": true
+  },
+  {
+    "foreground": "group33_outline_control",
+    "background": "group33_background",
+    "ratio": 3.6647,
+    "required": 3,
+    "passed": true
+  },
+  {
+    "foreground": "group33_error",
+    "background": "group33_required_field_background",
+    "ratio": 5.8059,
+    "required": 4.5,
+    "passed": true
+  },
+  {
+    "foreground": "group33_success",
+    "background": "group33_success_background",
+    "ratio": 5.8532,
+    "required": 4.5,
+    "passed": true
+  },
+  {
+    "foreground": "group33_warning",
+    "background": "group33_warning_background",
+    "ratio": 6.559,
+    "required": 4.5,
+    "passed": true
+  },
+  {
+    "foreground": "group33_due",
+    "background": "group33_due_background",
+    "ratio": 7.5281,
+    "required": 4.5,
+    "passed": true
+  },
+  {
+    "foreground": "group33_snoozed",
+    "background": "group33_snoozed_background",
+    "ratio": 5.9953,
+    "required": 4.5,
+    "passed": true
+  },
+  {
+    "foreground": "group33_scheduled",
+    "background": "group33_scheduled_background",
+    "ratio": 5.5908,
+    "required": 4.5,
+    "passed": true
+  },
+  {
+    "foreground": "group33_missed",
+    "background": "group33_missed_background",
+    "ratio": 8.119,
+    "required": 4.5,
+    "passed": true
+  }
+]

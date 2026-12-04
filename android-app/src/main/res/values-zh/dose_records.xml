@@ -4,7 +4,7 @@
     <string name="dose_records_refresh">查看最新用药记录</string>
     <string name="dose_records_loading">正在读取用药记录…</string>
     <string name="dose_records_unavailable">暂时无法查看用药记录。</string>
-    <string name="dose_records_empty">暂无已确认服药记录。</string>
+    <string name="dose_records_empty">暂无用药历史记录。</string>
     <string name="dose_records_taken">%1$s · 已服用，时间 %2$s</string>
     <string name="caregiver_follow_up_record_outcome">登记联系结果</string>
     <string name="caregiver_follow_up_title">联系后确认了什么？</string>

@@ -14,6 +14,7 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.group33.medicationreminder.R
 import com.group33.medicationreminder.core.data.contract.*
+import com.group33.medicationreminder.core.reminder.stableReminderId
 import com.group33.medicationreminder.integration.ChainUi
 import com.group33.shared.contract.*
 import com.group33.shared.model.DoseStatus
@@ -184,6 +185,170 @@ class CaregiverRecordsRoundTwoTest {
             .apply { isAccessible = true }.invoke(activity, CaregiverNavigationContext.NoActiveElder)
     }
 
+    @Test fun productionContactRequiresSelectionAndConfirmationAndKeepsUnknownPending() {
+        val language = InstrumentationRegistry.getArguments().getString("RECORDS_LANGUAGE") ?: "en"
+        val context = this.context.createConfigurationContext(Configuration(this.context.resources.configuration).apply {
+            setLocale(Locale.forLanguageTag(language))
+        })
+        instrumentation.runOnMainSync {
+            com.group33.medicationreminder.Group33Application.applyLanguage(
+                if (language == "zh") LanguageChoice.SIMPLIFIED_CHINESE else LanguageChoice.ENGLISH, this.context)
+        }
+        val fixture = RevocationFixture()
+        fixture.addContact()
+        val launch = Intent(context, CaregiverHomeActivity::class.java)
+            .putExtra("com.group33.medicationreminder.LOCAL_NAV_DEMO", true)
+        ActivityScenario.launch<CaregiverHomeActivity>(launch).use { scenario ->
+            var panel: CaregiverDosePanel? = null
+            scenario.onActivity { activity ->
+                assertEquals(language, activity.resources.configuration.locales[0].language)
+                activity.findViewById<BottomNavigationView>(R.id.bottom_navigation).selectedItemId = R.id.nav_records
+                val host = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+                activity.findViewById<ViewGroup>(R.id.feature_content).addView(host)
+                panel = CaregiverDosePanel(activity, host, fixture, fixture).also {
+                    it.show(fixture.elderContext, fixture.elder)
+                }
+            }
+            awaitUi(scenario) { activity -> descendants(activity.window.decorView).filterIsInstance<TextView>()
+                .any { it.text.toString() == activity.getString(R.string.c3_contacts_count, 1) } }
+            fun clickText(value: String) = androidx.test.espresso.Espresso.onView(
+                androidx.test.espresso.matcher.ViewMatchers.withText(value)).perform(
+                object : androidx.test.espresso.ViewAction {
+                    override fun getDescription() = "Reveal the action within its scroll container"
+                    override fun getConstraints(): org.hamcrest.Matcher<View> =
+                        androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom(View::class.java)
+                    override fun perform(controller: androidx.test.espresso.UiController, view: View) {
+                        view.requestRectangleOnScreen(android.graphics.Rect(0, 0, view.width, view.height), true)
+                        controller.loopMainThreadUntilIdle()
+                    }
+                },
+                androidx.test.espresso.action.ViewActions.click())
+            clickText(context.getString(R.string.c3_contacts_count, 1))
+            capture("production-contacts-$language-${context.resources.configuration.screenWidthDp}-${context.resources.configuration.fontScale}")
+            clickText(context.getString(R.string.c3_contacts_item, "Isolated medicine",
+                context.caregiverInstant(fixture.contactTime, minutePrecision = true)))
+            androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withText(
+                R.string.c3_contacts_confirm)).check(androidx.test.espresso.assertion.ViewAssertions.matches(
+                org.hamcrest.Matchers.not(androidx.test.espresso.matcher.ViewMatchers.isEnabled())))
+            assertTrue(fixture.submissions.isEmpty())
+            capture("production-outcome-unselected-$language-${context.resources.configuration.screenWidthDp}-${context.resources.configuration.fontScale}")
+            clickText(context.getString(R.string.caregiver_follow_up_unable))
+            capture("production-outcome-selected-$language-${context.resources.configuration.screenWidthDp}-${context.resources.configuration.fontScale}")
+            assertTrue(fixture.submissions.isEmpty())
+            clickText(context.getString(R.string.c3_contacts_confirm))
+            instrumentation.waitForIdleSync()
+            assertEquals(listOf(CaregiverFollowUpOutcome.UNABLE_TO_CONFIRM), fixture.submissions)
+            assertEquals(CaregiverFollowUpState.NEEDS_CONTACT, fixture.contactState)
+            // The unresolved request remains available for another result, and Back never submits.
+            val item = context.getString(R.string.c3_contacts_item, "Isolated medicine",
+                context.caregiverInstant(fixture.contactTime, minutePrecision = true))
+            clickText(item)
+            clickText(context.getString(R.string.c3_contacts_back))
+            assertEquals(1, fixture.submissions.size)
+            clickText(item)
+            clickText(context.getString(R.string.caregiver_follow_up_taken))
+            clickText(context.getString(R.string.c3_contacts_confirm))
+            instrumentation.waitForIdleSync()
+            assertEquals(CaregiverFollowUpState.RESOLVED, fixture.contactState)
+            assertEquals(listOf(CaregiverFollowUpOutcome.UNABLE_TO_CONFIRM,
+                CaregiverFollowUpOutcome.TAKEN), fixture.submissions)
+            scenario.onActivity { panel!!.clear() }
+        }
+    }
+
+    @Test fun delayedOutcomeCannotResubmitOrReopenAfterRecordsRebind() = contactRace(false)
+    @Test fun failedReadAfterAcceptedOutcomeKeepsRetryIdentityAcrossRecordsRebind() = contactRace(true)
+
+    @Test fun groupedMedicinesAndDistinctRequestsCanBeProcessedSuccessively() {
+        val fixture = RevocationFixture().apply { addGroupedContacts() }
+        val launch = Intent(context, CaregiverHomeActivity::class.java)
+            .putExtra("com.group33.medicationreminder.LOCAL_NAV_DEMO", true)
+        ActivityScenario.launch<CaregiverHomeActivity>(launch).use { scenario ->
+            lateinit var panel: CaregiverDosePanel
+            scenario.onActivity { activity ->
+                activity.findViewById<BottomNavigationView>(R.id.bottom_navigation).selectedItemId = R.id.nav_records
+                val host = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+                activity.findViewById<ViewGroup>(R.id.feature_content).addView(host)
+                panel = CaregiverDosePanel(activity, host, fixture, fixture).also {
+                    it.show(fixture.elderContext, fixture.elder)
+                }
+            }
+            awaitUi(scenario) { rowCount(it) == 3 }
+            fun click(value: String) {
+                val interaction = androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withText(value))
+                interaction.perform(object : androidx.test.espresso.ViewAction {
+                    override fun getDescription() = "Reveal request action"
+                    override fun getConstraints(): org.hamcrest.Matcher<View> = androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom(View::class.java)
+                    override fun perform(controller: androidx.test.espresso.UiController, view: View) {
+                        view.requestRectangleOnScreen(android.graphics.Rect(0, 0, view.width, view.height), true)
+                        controller.loopMainThreadUntilIdle()
+                    }
+                }, androidx.test.espresso.action.ViewActions.click())
+            }
+            click(context.getString(R.string.c3_contacts_count, 2))
+            for ((name, outcome) in listOf("Isolated medicine, Second medicine" to R.string.caregiver_follow_up_taken,
+                    "Third medicine" to R.string.caregiver_follow_up_not_taken)) {
+                click(context.getString(R.string.c3_contacts_item, name,
+                    context.caregiverInstant(fixture.contactTime, minutePrecision = true)))
+                click(context.getString(outcome))
+                click(context.getString(R.string.c3_contacts_confirm))
+                instrumentation.waitForIdleSync()
+            }
+            assertEquals(listOf(CaregiverFollowUpOutcome.TAKEN, CaregiverFollowUpOutcome.NOT_TAKEN), fixture.submissions)
+            assertTrue(fixture.contacts.all { it.state == CaregiverFollowUpState.RESOLVED })
+            scenario.onActivity { panel.clear() }
+        }
+    }
+
+    private fun contactRace(failAfterCommit: Boolean) {
+        val fixture = RevocationFixture().apply {
+            addContact()
+            if (failAfterCommit) failCommittedResponse = true
+            else hold = kotlinx.coroutines.CompletableDeferred()
+        }
+        val launch = Intent(context, CaregiverHomeActivity::class.java)
+            .putExtra("com.group33.medicationreminder.LOCAL_NAV_DEMO", true)
+        ActivityScenario.launch<CaregiverHomeActivity>(launch).use { scenario ->
+            lateinit var panel: CaregiverDosePanel
+            lateinit var action: MaterialButton
+            lateinit var original: CaregiverFollowUpView
+            val submit = CaregiverDosePanel::class.java.getDeclaredMethod("submitOutcome",
+                CaregiverFollowUpView::class.java, CaregiverFollowUpOutcome::class.java,
+                MaterialButton::class.java).apply { isAccessible = true }
+            scenario.onActivity { activity ->
+                val host = LinearLayout(activity)
+                activity.findViewById<ViewGroup>(R.id.feature_content).addView(host)
+                panel = CaregiverDosePanel(activity, host, fixture, fixture)
+                panel.show(fixture.elderContext, fixture.elder)
+                action = MaterialButton(activity)
+                original = fixture.contacts.single()
+                submit.invoke(panel, original, CaregiverFollowUpOutcome.TAKEN, action)
+            }
+            awaitUi(scenario) { fixture.requests.size == 1 }
+            instrumentation.waitForIdleSync()
+            scenario.onActivity {
+                panel.clear()
+                panel.show(fixture.elderContext, fixture.elder)
+                submit.invoke(panel, original, CaregiverFollowUpOutcome.TAKEN, action)
+            }
+            instrumentation.waitForIdleSync()
+            if (failAfterCommit) {
+                awaitUi(scenario) { fixture.requests.size == 2 }
+                assertEquals(fixture.requests[0], fixture.requests[1])
+                assertEquals(1, fixture.businessWrites)
+            } else {
+                assertEquals(1, fixture.requests.size)
+                scenario.onActivity { fixture.hold!!.complete(Unit) }
+                awaitUi(scenario) { fixture.contactState == CaregiverFollowUpState.RESOLVED }
+                scenario.onActivity {
+                    val field = CaregiverDosePanel::class.java.getDeclaredField("contactDialog").apply { isAccessible = true }
+                    assertTrue((field.get(panel) as? androidx.appcompat.app.AlertDialog)?.isShowing != true)
+                }
+            }
+            scenario.onActivity { panel.clear() }
+        }
+    }
+
     private class RevocationFixture : CaregiverDashboardRepository, DoseEventRepository {
         val elder = User("isolated-a", "Isolated Elder A", UserRole.ELDER)
         private val scope = RepositoryScope("isolated", "isolated-install", "isolated-caregiver")
@@ -197,6 +362,59 @@ class CaregiverRecordsRoundTwoTest {
             emptyList(), serverAcceptedTakenAtEpochMillis = now)
         private val overview = MutableStateFlow(Cached(ElderOverview(elder, emptyList(), listOf(event), null, emptyList()), true, now, false, AccessState.AUTHORIZED))
         private val events = MutableStateFlow(Cached(listOf(event), true, now, false, AccessState.AUTHORIZED))
+        val contactTime get() = now
+        val contactState get() = overview.value.value.followUps.single().state
+        val contacts get() = overview.value.value.followUps
+        val submissions = mutableListOf<CaregiverFollowUpOutcome>()
+        val requests = mutableListOf<CaregiverFollowUpOutcomeRequest>()
+        var hold: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+        var failCommittedResponse = false
+        var businessWrites = 0
+        private val committed = mutableMapOf<String, CaregiverFollowUpView>()
+        fun addContact() {
+            overview.value = overview.value.copy(value = overview.value.value.copy(followUps = listOf(
+                CaregiverFollowUpView(java.util.UUID.randomUUID().toString(), "group", elder.id,
+                    listOf(occurrence.stableReminderId()), now, now))))
+        }
+        fun addGroupedContacts() {
+            fun extra(plan: String, name: String) = event.copy(
+                occurrence = occurrence.copy(planId = plan), serverEventId = plan,
+                generationEvidence = event.generationEvidence.copy(occurrence = occurrence.copy(planId = plan)),
+                medicationSnapshot = MedicationText(name, "", null))
+            val second = extra("second-plan", "Second medicine")
+            val third = extra("third-plan", "Third medicine")
+            val all = listOf(event, second, third)
+            events.value = events.value.copy(value = all)
+            fun followUp(rows: List<DoseEventState>) = CaregiverFollowUpView(
+                java.util.UUID.randomUUID().toString(), rows.first().occurrence.planId, elder.id,
+                rows.map { it.occurrence.stableReminderId() }, now, now)
+            overview.value = overview.value.copy(value = overview.value.value.copy(
+                events = all, followUps = listOf(followUp(all.take(2)), followUp(listOf(third)))))
+        }
+        override suspend fun recordFollowUpOutcome(elderId: String, request: CaregiverFollowUpOutcomeRequest): Outcome<CaregiverFollowUpView> {
+            requests += request
+            hold?.await()
+            committed[request.entryId]?.let { saved ->
+                overview.value = overview.value.copy(value = overview.value.value.copy(followUps = contacts.map { if (it.actionId == saved.actionId) saved else it }))
+                return Outcome.Success(saved)
+            }
+            submissions += request.outcome
+            businessWrites++
+            val old = contacts.first { it.actionId == request.followUpActionId }
+            val updated = old.copy(revision = old.revision + 1,
+                state = if (request.outcome == CaregiverFollowUpOutcome.UNABLE_TO_CONFIRM)
+                    CaregiverFollowUpState.NEEDS_CONTACT else CaregiverFollowUpState.RESOLVED,
+                currentOutcome = CaregiverFollowUpOutcomeEntry(request.entryId, old.actionId, elder.id,
+                    "isolated-caregiver", request.outcome, null, request.enteredAtEpochMillis,
+                    request.enteredAtEpochMillis, old.revision + 1))
+            committed[request.entryId] = updated
+            if (failCommittedResponse) {
+                failCommittedResponse = false
+                return Outcome.Failure(RepositoryError.Local(LocalFailureCode.OFFLINE))
+            }
+            overview.value = overview.value.copy(value = overview.value.value.copy(followUps = contacts.map { if (it.actionId == updated.actionId) updated else it }))
+            return Outcome.Success(updated)
+        }
         fun revoke() {
             overview.value = overview.value.copy(access = AccessState.REVOKED)
             events.value = events.value.copy(access = AccessState.REVOKED)

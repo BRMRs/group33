@@ -1,0 +1,33 @@
+{
+  "status": "proposal-pending-user-and-team-review",
+  "version": "2026-12-02-r2",
+  "colors": {
+    "group33_action": "#A74713",
+    "group33_action_pressed": "#83350D",
+    "group33_brand_accent": "#FFAB5C",
+    "group33_background": "#FFF3E8",
+    "group33_surface": "#FFFFFF",
+    "group33_surface_card": "#FFF3E8",
+    "group33_navigation_selected": "#FFE1C7",
+    "group33_text_primary": "#30251F",
+    "group33_text_secondary": "#67564B",
+    "group33_outline_subtle": "#E9D9CB",
+    "group33_outline_control": "#917B6B",
+    "group33_disabled_background": "#E8E0D9",
+    "group33_disabled_text": "#756B63",
+    "group33_error": "#B3261E",
+    "group33_required_field_background": "#FDEEEF",
+    "group33_success": "#256B3D",
+    "group33_success_background": "#EDF6EE",
+    "group33_warning": "#7A4B00",
+    "group33_warning_background": "#FFF0CC",
+    "group33_due": "#174A92",
+    "group33_due_background": "#E8F0FC",
+    "group33_snoozed": "#70459A",
+    "group33_snoozed_background": "#F2EBF9",
+    "group33_scheduled": "#59616B",
+    "group33_scheduled_background": "#F0F2F4",
+    "group33_missed": "#41464D",
+    "group33_missed_background": "#ECEDEF"
+  }
+}

@@ -95,6 +95,11 @@ template records the same boundary.
 
 ## Design baseline
 
+The project lead confirmed [PR #171](ui/MEDKIN_COLOR_PROPOSAL.md) as the UI
+technical specification on 2026-12-04. Its warm-orange brand and flat-section
+component rules supersede the former deep-blue brand row below. Product
+semantics, role-specific target sizes and accessibility gates remain applicable.
+
 The following are the minimum shared decisions. Exact values belong in
 `res/values/colors.xml`, `dimens.xml`, `styles.xml` and `themes.xml`; feature
 layouts must not hardcode them.

@@ -96,7 +96,7 @@ class PlanEditorView @JvmOverloads constructor(
     private fun section(title: Int, labelForId: Int = View.NO_ID, accented: Boolean = false): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(16), dp(14), dp(16), dp(14))
-        background = surface(color(R.color.group33_surface), color(R.color.group33_outline_subtle))
+        background = surface(color(R.color.group33_surface_card), color(R.color.group33_outline_subtle))
         column.addView(this, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         label(this, 18f).apply {
             setText(title); setTypeface(typeface, Typeface.BOLD)
@@ -149,7 +149,7 @@ class PlanEditorView @JvmOverloads constructor(
     private val photo = ImageView(context).apply {
         id = R.id.c2_editor_photo
         scaleType = ImageView.ScaleType.FIT_CENTER
-        background = surface(color(R.color.group33_surface), color(R.color.group33_outline_subtle))
+        background = surface(color(R.color.group33_surface_card), color(R.color.group33_outline_subtle))
         clipToOutline = true
         setPadding(dp(8), dp(8), dp(8), dp(8))
         column.addView(this, LinearLayout.LayoutParams(-1, dp(164)).apply { bottomMargin = dp(12) })
@@ -439,6 +439,7 @@ class PlanEditorView @JvmOverloads constructor(
     private var elderZone: String? = null
     private var executionZone = ""
     private var existingInput: PlanFormInput? = null
+    private var displayedOriginalName: String? = null
     private var useDoseText = false
     private var rejectionReviewed = false
     private var updating = false
@@ -1121,6 +1122,7 @@ class PlanEditorView @JvmOverloads constructor(
              caregiverTimeZone: String?, elderTimeZone: String?,
              formModel: PlanFormViewModel, saveModel: PlanSaveViewModel, planTimeZone: String? = null,
              storedInput: PlanFormInput? = null,
+             displayedStoredName: String? = null,
              onSaved: () -> Unit = {}) {
         clear()
         val boundGeneration = generation
@@ -1142,7 +1144,8 @@ class PlanEditorView @JvmOverloads constructor(
         cycle = initial.cycle
         selectedWeekdays = initial.selectedWeekdays
         updating = true
-        name.setText(initial.displayName)
+        displayedOriginalName = displayedStoredName?.takeIf { storedInput?.displayName == initial.displayName }
+        name.setText(displayedOriginalName ?: initial.displayName)
         days.setText(initial.dose?.days ?: courseDays(parsePlanDate(initial.startDate), parsePlanDate(initial.endDate)))
         dailyDoses.setText(initial.dose?.dailyDoses ?: initial.localTimes.size.takeIf { it > 0 }?.toString().orEmpty())
         pills.setText(if (useDoseText && initial.dosageByTime == null) initial.dosageText else initial.dose?.pillsPerDose.orEmpty())
@@ -1243,6 +1246,7 @@ class PlanEditorView @JvmOverloads constructor(
         operation?.cancel(); operation = null
         photoMetadata = null; caregiverZone = null; elderZone = null
         existingInput = null
+        displayedOriginalName = null
         useDoseText = false
         executionZone = ""
         doseUnit = PlanDoseUnit.PILL
@@ -1269,19 +1273,19 @@ class PlanEditorView @JvmOverloads constructor(
     private fun input(): PlanFormInput {
         val localTimes = times.text.toString().split('\n').filter { it.isNotEmpty() }
         val original = existingInput
+        val enteredName = name.text.toString()
+        val savedName = original?.displayName?.takeIf { enteredName == displayedOriginalName } ?: enteredName
         if (useDoseText) {
             val timed = perTimeAmounts?.let { amounts -> localTimes.zip(amounts).toMap() }
             val dosage = if (timed == null) pills.text.toString() else original?.dosageText
                 ?.takeIf { original.dosageByTime != null } ?: context.getString(R.string.c2_editor_timed_dose_summary)
-            return PlanFormInput(name.text.toString(), dosage, instructions.text.toString(), localTimes,
+            return PlanFormInput(savedName, dosage, instructions.text.toString(), localTimes,
                 start.text.toString(), end.text.toString(), executionZone, cycle = cycle,
                 selectedWeekdays = selectedWeekdays, dosageByTime = timed)
         }
         val dose = PlanDoseInput(days.text.toString(), dailyDoses.text.toString(), pills.text.toString(),
             doseUnit, perTimeAmounts?.toList())
-        fun dosage(amount: String): String = if (dose.unit == PlanDoseUnit.PILL)
-            context.getString(R.string.c2_editor_dosage_per_dose, amount)
-        else context.getString(R.string.c2_editor_dose_with_unit, amount, context.getString(dose.unit.labelResource()))
+        fun dosage(amount: String) = context.formatPlanDose(amount, dose.unit)
         val originalDose = original?.dose?.takeIf { it.unit == dose.unit }
         val originalTimedAmounts = originalDose?.perTimeAmounts?.let { original.localTimes.zip(it).toMap() }
         val timedDosage = dose.perTimeAmounts?.let { amounts ->
@@ -1297,7 +1301,7 @@ class PlanEditorView @JvmOverloads constructor(
         } else dose.pillAmount()?.let { normalized ->
             original?.dosageText?.takeIf { originalDose?.pillAmount() == normalized } ?: dosage(normalized)
         }.orEmpty()
-        return PlanFormInput(name.text.toString(), dosageText, instructions.text.toString(),
+        return PlanFormInput(savedName, dosageText, instructions.text.toString(),
             localTimes, start.text.toString(), end.text.toString(),
             executionZone, dose, cycle, selectedWeekdays, timedDosage)
     }

@@ -2,7 +2,7 @@
 <resources>
     <string name="c3_records_title">服药记录</string>
     <string name="c3_records_viewing">当前查看</string>
-    <string name="c3_records_confirmed">已确认服药记录</string>
+    <string name="c3_records_confirmed">用药历史记录</string>
     <string name="c3_records_taken">已服药</string>
     <string name="c3_records_last_sync">上次成功同步：%1$s</string>
     <string name="c3_records_loading">正在读取服药记录…</string>

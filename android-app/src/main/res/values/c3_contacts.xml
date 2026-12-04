@@ -1,0 +1,7 @@
+<resources>
+    <string name="c3_contacts_count">Needs contact (%1$d)</string>
+    <string name="c3_contacts_item">%1$s\nHelp requested: %2$s</string>
+    <string name="c3_contacts_confirm">Confirm record</string>
+    <string name="c3_contacts_back">Back to requests</string>
+    <string name="c3_records_server_state">Server-accepted state · %1$s</string>
+</resources>

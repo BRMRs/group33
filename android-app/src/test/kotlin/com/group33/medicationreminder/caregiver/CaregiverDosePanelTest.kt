@@ -31,6 +31,25 @@ class CaregiverDosePanelTest {
         assertTrue(confirmedTakenRecords(listOf(event(DoseStatus.MISSED))).isEmpty())
     }
 
+    @Test fun historyIncludesEveryAcceptedReminderStateButNotScheduledCandidates() {
+        val rows = DoseStatus.values().map { event(it) }
+        assertEquals(setOf(DoseStatus.DUE, DoseStatus.SNOOZED, DoseStatus.TAKEN, DoseStatus.MISSED),
+            recordsHistory(rows).map { it.lastAcceptedStatus }.toSet())
+        assertTrue(recordsHistory(listOf(event(DoseStatus.DUE).copy(serverEventId = null))).isEmpty())
+    }
+
+    @Test fun localTakenDoesNotRepaintAcceptedMissedHistory() {
+        val row = event(DoseStatus.MISSED).copy(effectiveStatus = DoseStatus.TAKEN)
+        assertEquals(DoseStatus.MISSED, recordsHistory(listOf(row)).single().lastAcceptedStatus)
+    }
+
+    @Test fun historyOrderUsesPlannedTimeThenStableEventIdentity() {
+        val older = event(DoseStatus.DUE)
+        val newer = event(DoseStatus.SNOOZED).copy(
+            generationEvidence = evidence.copy(plannedAtEpochMillis = 2))
+        assertEquals(listOf(newer, older), recordsHistory(listOf(older, newer)))
+    }
+
     @Test fun newerMissedRecordDoesNotReplaceLatestConfirmedTakenDose() {
         val confirmed = event(DoseStatus.TAKEN, acceptedAt = 100)
         assertEquals(listOf(confirmed), confirmedTakenRecords(listOf(event(DoseStatus.MISSED), confirmed)))

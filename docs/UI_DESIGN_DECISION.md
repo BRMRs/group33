@@ -26,6 +26,12 @@ The thirty-minute notification is not expiry or Missed; the Elder response windo
 
 ## Shared identity and accessibility retained
 
+Brand update, approved by the project lead on 2026-12-04: [PR #171's warm
+orange specification](ui/MEDKIN_COLOR_PROPOSAL.md) supersedes the white/cool-neutral
+and deep-blue brand direction below. Use its shared tokens, warm background,
+transparent sections and content-width actions. Semantic status colours and
+Elder accessibility requirements remain mandatory.
+
 - One calm, high-contrast product: white/cool-neutral surfaces, deep-blue primary, restrained elevation/moderate rounding, system fonts and Material Rounded icons. Roles differ in density/scale, not brand.
 - Scheduled gray, Due blue, Snoozed purple, Taken green, Missed dark gray, warning amber, error red; text plus non-color cue. A report is not verified ingestion; unknown is not green success.
 - Chinese roles are 长者 / 照护者; use Reminder plan / 用药提醒计划. Default locale follows device (Chinese → Simplified Chinese, otherwise English); persistent override offers system/English/简体中文.
