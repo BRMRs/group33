@@ -84,8 +84,11 @@ internal class CaregiverDosePanel(
     private var outcomeDialog: androidx.appcompat.app.AlertDialog? = null
     private var pendingContacts = emptyList<com.group33.shared.contract.CaregiverFollowUpView>()
     private var contactEvents = emptyList<DoseEventState>()
-    private val submittingContacts = mutableSetOf<String>()
-    private val outcomeRequests = mutableMapOf<Triple<String, Int, com.group33.shared.contract.CaregiverFollowUpOutcome>, com.group33.shared.contract.CaregiverFollowUpOutcomeRequest>()
+    private var bindingGeneration = Any()
+    private val submittingContacts = mutableSetOf<Pair<RepositoryScope, String>>()
+    private data class OutcomeRequestKey(val scope: RepositoryScope, val actionId: String,
+        val revision: Int, val outcome: com.group33.shared.contract.CaregiverFollowUpOutcome)
+    private val outcomeRequests = mutableMapOf<OutcomeRequestKey, com.group33.shared.contract.CaregiverFollowUpOutcomeRequest>()
 
     private fun text() = TextView(uiContext).apply {
         setTextSize(TypedValue.COMPLEX_UNIT_PX, uiContext.resources.getDimension(R.dimen.c3_records_body))
@@ -177,7 +180,7 @@ internal class CaregiverDosePanel(
     }
 
     private fun chooseOutcome(followUp: com.group33.shared.contract.CaregiverFollowUpView, button: MaterialButton) {
-        if (followUp.actionId in submittingContacts) return
+        if ((current?.scope to followUp.actionId) in submittingContacts) return
         val values = arrayOf(
             com.group33.shared.contract.CaregiverFollowUpOutcome.TAKEN,
             com.group33.shared.contract.CaregiverFollowUpOutcome.NOT_TAKEN,
@@ -212,7 +215,7 @@ internal class CaregiverDosePanel(
         val confirm = content.action(R.string.c3_contacts_confirm, primary = true) {
             val latest = pendingContacts.firstOrNull { it.actionId == followUp.actionId }
             outcomeDialog?.dismiss()
-            if (selection >= 0 && latest?.revision == followUp.revision && followUp.actionId !in submittingContacts) {
+            if (selection >= 0 && latest?.revision == followUp.revision && (current?.scope to followUp.actionId) !in submittingContacts) {
                 submitOutcome(followUp, values[selection], button)
             } else showContacts()
         }.apply { isEnabled = false }
@@ -269,9 +272,11 @@ internal class CaregiverDosePanel(
         button: MaterialButton,
     ) {
         val context = current ?: return
-        if (!submittingContacts.add(followUp.actionId)) return
+        val generation = bindingGeneration
+        val submissionKey = context.scope to followUp.actionId
+        if (!submittingContacts.add(submissionKey)) return
         button.isEnabled = false
-        val requestKey = Triple(followUp.actionId, followUp.revision, outcome)
+        val requestKey = OutcomeRequestKey(context.scope, followUp.actionId, followUp.revision, outcome)
         val request = outcomeRequests.getOrPut(requestKey) { com.group33.shared.contract.CaregiverFollowUpOutcomeRequest(
             UUID.randomUUID().toString(), followUp.actionId, outcome, null,
             System.currentTimeMillis(), followUp.revision,
@@ -279,9 +284,9 @@ internal class CaregiverDosePanel(
         activity.lifecycleScope.launch {
             when (val response = dashboard.recordFollowUpOutcome(followUp.elderId, request)) {
                 is Outcome.Success -> {
-                    if (current == context) {
-                        submittingContacts.remove(followUp.actionId)
-                        outcomeRequests.remove(requestKey)
+                    submittingContacts.remove(submissionKey)
+                    outcomeRequests.remove(requestKey)
+                    if (bindingGeneration === generation && current == context) {
                         pendingContacts = pendingCaregiverFollowUps(pendingContacts.map {
                             if (it.actionId == response.value.actionId) response.value else it
                         })
@@ -291,8 +296,8 @@ internal class CaregiverDosePanel(
                     }
                 }
                 is Outcome.Failure -> {
-                    if (current != context) return@launch
-                    submittingContacts.remove(followUp.actionId)
+                    submittingContacts.remove(submissionKey)
+                    if (bindingGeneration !== generation || current != context) return@launch
                     button.isEnabled = true
                     Toast.makeText(activity, R.string.caregiver_follow_up_failed, Toast.LENGTH_LONG).show()
                 }
@@ -313,9 +318,9 @@ internal class CaregiverDosePanel(
     ).joinToString(". ")
 
     fun clear() {
+        bindingGeneration = Any()
         current = null
-        submittingContacts.clear()
-        outcomeRequests.clear()
+        // Destination changes must not discard in-flight guards or retry identities.
         contactDialog?.dismiss()
         outcomeDialog?.dismiss()
         contactDialog = null

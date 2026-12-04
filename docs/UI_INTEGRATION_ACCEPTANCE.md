@@ -72,6 +72,21 @@ text and image canvases remain distinct. Photo-inbox centering was integrated;
 the plan-language contribution retains dose-label localization, but medication
 names remain exactly as entered in both languages.
 
-Still required: final changed-tree build/lint and regression evidence, remaining
-Elder device checks, reviewer confirmation, and current-revision CI before merge.
+## Final regression rounds
+
+- Elder photo/settings/permission suites passed 13 API35 device tests, including
+  English/Chinese 320dp, 200% font photo layouts and permission-panel behavior.
+- Full `gate1Check test` passed on 029e81dc, including Shared, Server and Android
+  Debug/Release/ReleaseAcceptance unit suites. Lint and both APK builds passed.
+- Subsequent independent review found navigation races in contact submissions.
+  Binding generations now reject late UI callbacks, and session-scoped in-flight
+  guards/retry request identities survive leaving and returning to Records.
+- The updated RoundTwo device class passed all 8 tests. New deferred-response
+  and accepted-write/failed-response cases prove no duplicate write on rebinding,
+  no late dialog reopening, and identical retry payload/entry ID after navigation.
+  A two-request/three-medication case verifies grouping and successive Taken /
+  Not taken handling without losing the other request.
+
+Still required: final changed-tree checks after the navigation fixes, independent
+reviewer confirmation, non-author approval and current-revision CI before merge.
 Local fixtures do not certify remote-server acceptance or human TalkBack use.
