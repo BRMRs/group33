@@ -321,10 +321,14 @@ class ChainOnlineFlowTest {
                 write(b.put("requestId", request.id).put("caregiverId", session.user!!.id))
             }
             "elder-accept" -> {
-                val b = read(); ready(); launch()
+                val b = read(); ready()
+                val activity = launch() as ElderHomeActivity
                 success(s.pairing.refresh())
                 waitUntil { s.pairing.observeRequests().first().value.any { it.id == b.getString("requestId") } }
                 instrumentation.waitForIdleSync()
+                // Pairing commands are ignored while the host is still busy with startup refreshes.
+                val model = checkNotNull(featureModel(activity))
+                withTimeout(30_000) { model.state.first { !it.busy } }
                 openElderCare()
                 elderCareAction(R.string.chain_accept)
                 val relationship = withTimeout(45_000) { s.pairing.observeRelationships().first { r ->
@@ -1280,14 +1284,27 @@ class ChainOnlineFlowTest {
                 }
             }
             "elder-revoke" -> {
-                val b = read(); ready(); launch()
+                val b = read(); ready()
+                val activity = launch() as ElderHomeActivity
                 success(s.pairing.refresh()); instrumentation.waitForIdleSync()
+                // Revoke is ignored while the host is still busy with startup refreshes.
+                val model = checkNotNull(featureModel(activity))
+                withTimeout(30_000) { model.state.first { !it.busy } }
                 openElderCare()
                 elderCareAction(R.string.c1_account_relationships)
                 elderCareAction(R.string.chain_revoke)
-                withTimeout(45_000) { s.pairing.observeRelationships().first { rows ->
-                    rows.access == AccessState.AUTHORIZED && rows.value.any { it.id == b.getString("relationshipId") && it.status == CareRelationshipStatus.REVOKED }
-                } }
+                // A remote confirm can return REFRESH_REQUIRED, so refresh while polling.
+                withTimeout(45_000) {
+                    while (true) {
+                        success(s.pairing.refresh())
+                        val rows = s.pairing.observeRelationships().first()
+                        if (rows.access == AccessState.AUTHORIZED && rows.value.any {
+                                it.id == b.getString("relationshipId") &&
+                                    it.status == CareRelationshipStatus.REVOKED
+                            }) break
+                        delay(1_000)
+                    }
+                }
             }
             "caregiver-denied" -> {
                 val b = read(); ready(); val activity = launch(); success(s.pairing.refresh())
