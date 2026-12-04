@@ -186,6 +186,14 @@ class CaregiverRecordsRoundTwoTest {
     }
 
     @Test fun productionContactRequiresSelectionAndConfirmationAndKeepsUnknownPending() {
+        val language = InstrumentationRegistry.getArguments().getString("RECORDS_LANGUAGE") ?: "en"
+        val context = this.context.createConfigurationContext(Configuration(this.context.resources.configuration).apply {
+            setLocale(Locale.forLanguageTag(language))
+        })
+        instrumentation.runOnMainSync {
+            com.group33.medicationreminder.Group33Application.applyLanguage(
+                if (language == "zh") LanguageChoice.SIMPLIFIED_CHINESE else LanguageChoice.ENGLISH, this.context)
+        }
         val fixture = RevocationFixture()
         fixture.addContact()
         val launch = Intent(context, CaregiverHomeActivity::class.java)
@@ -193,6 +201,7 @@ class CaregiverRecordsRoundTwoTest {
         ActivityScenario.launch<CaregiverHomeActivity>(launch).use { scenario ->
             var panel: CaregiverDosePanel? = null
             scenario.onActivity { activity ->
+                assertEquals(language, activity.resources.configuration.locales[0].language)
                 activity.findViewById<BottomNavigationView>(R.id.bottom_navigation).selectedItemId = R.id.nav_records
                 val host = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
                 activity.findViewById<ViewGroup>(R.id.feature_content).addView(host)
@@ -204,15 +213,27 @@ class CaregiverRecordsRoundTwoTest {
                 .any { it.text.toString() == activity.getString(R.string.c3_contacts_count, 1) } }
             fun clickText(value: String) = androidx.test.espresso.Espresso.onView(
                 androidx.test.espresso.matcher.ViewMatchers.withText(value)).perform(
+                object : androidx.test.espresso.ViewAction {
+                    override fun getDescription() = "Reveal the action within its scroll container"
+                    override fun getConstraints(): org.hamcrest.Matcher<View> =
+                        androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom(View::class.java)
+                    override fun perform(controller: androidx.test.espresso.UiController, view: View) {
+                        view.requestRectangleOnScreen(android.graphics.Rect(0, 0, view.width, view.height), true)
+                        controller.loopMainThreadUntilIdle()
+                    }
+                },
                 androidx.test.espresso.action.ViewActions.click())
             clickText(context.getString(R.string.c3_contacts_count, 1))
+            capture("production-contacts-$language-${context.resources.configuration.screenWidthDp}-${context.resources.configuration.fontScale}")
             clickText(context.getString(R.string.c3_contacts_item, "Isolated medicine",
                 context.caregiverInstant(fixture.contactTime, minutePrecision = true)))
             androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withText(
                 R.string.c3_contacts_confirm)).check(androidx.test.espresso.assertion.ViewAssertions.matches(
                 org.hamcrest.Matchers.not(androidx.test.espresso.matcher.ViewMatchers.isEnabled())))
             assertTrue(fixture.submissions.isEmpty())
+            capture("production-outcome-unselected-$language-${context.resources.configuration.screenWidthDp}-${context.resources.configuration.fontScale}")
             clickText(context.getString(R.string.caregiver_follow_up_unable))
+            capture("production-outcome-selected-$language-${context.resources.configuration.screenWidthDp}-${context.resources.configuration.fontScale}")
             assertTrue(fixture.submissions.isEmpty())
             clickText(context.getString(R.string.c3_contacts_confirm))
             instrumentation.waitForIdleSync()

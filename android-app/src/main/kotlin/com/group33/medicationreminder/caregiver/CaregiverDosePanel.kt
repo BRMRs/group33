@@ -189,30 +189,47 @@ internal class CaregiverDosePanel(
             activity.getString(R.string.caregiver_follow_up_unable),
         )
         var selection = -1
+        val content = ContactDialogContent(activity)
+        content.heading(activity.getString(R.string.caregiver_follow_up_title))
+        content.medication(contactLabel(followUp))
+        val choices = android.widget.RadioGroup(activity)
+        labels.forEachIndexed { index, label ->
+            choices.addView(com.google.android.material.radiobutton.MaterialRadioButton(activity).apply {
+                id = View.generateViewId()
+                tag = index
+                text = label
+                minHeight = resources.getDimensionPixelSize(R.dimen.group33_touch_min_height)
+                setTextAppearance(R.style.TextAppearance_Group33_C1_Body)
+                buttonTintList = android.content.res.ColorStateList.valueOf(
+                    ContextCompat.getColor(activity, R.color.group33_action))
+                setOnCheckedChangeListener { _, selected ->
+                    setBackgroundColor(ContextCompat.getColor(activity,
+                        if (selected) R.color.group33_navigation_selected else R.color.group33_background))
+                }
+            }, android.widget.RadioGroup.LayoutParams(-1, -2))
+        }
+        content.column.addView(choices)
+        val confirm = content.action(R.string.c3_contacts_confirm, primary = true) {
+            val latest = pendingContacts.firstOrNull { it.actionId == followUp.actionId }
+            outcomeDialog?.dismiss()
+            if (selection >= 0 && latest?.revision == followUp.revision && followUp.actionId !in submittingContacts) {
+                submitOutcome(followUp, values[selection], button)
+            } else showContacts()
+        }.apply { isEnabled = false }
+        content.action(R.string.c3_contacts_back) {
+            outcomeDialog?.dismiss()
+            showContacts()
+        }
+        choices.setOnCheckedChangeListener { group, checked ->
+            selection = group.findViewById<View>(checked).tag as Int
+            confirm.isEnabled = true
+        }
         outcomeDialog = MaterialAlertDialogBuilder(activity)
-            .setTitle(contactLabel(followUp))
-            .setSingleChoiceItems(labels, -1) { dialog, index ->
-                selection = index
-                (dialog as androidx.appcompat.app.AlertDialog).getButton(-1).isEnabled = true
-            }
-            .setPositiveButton(R.string.c3_contacts_confirm, null)
-            .setNegativeButton(R.string.c3_contacts_back) { _, _ -> showContacts() }
+            .setBackground(android.graphics.drawable.ColorDrawable(ContextCompat.getColor(activity, R.color.group33_background)))
+            .setView(content.view)
             .create().also { dialog ->
                 dialog.setOnCancelListener { if (current != null) showContacts() }
                 dialog.show()
-                dialog.getButton(-1).apply {
-                    isEnabled = false
-                    setOnClickListener {
-                        val latest = pendingContacts.firstOrNull { it.actionId == followUp.actionId }
-                        if (selection >= 0 && latest?.revision == followUp.revision && followUp.actionId !in submittingContacts) {
-                            dialog.dismiss()
-                            submitOutcome(followUp, values[selection], button)
-                        } else {
-                            dialog.dismiss()
-                            showContacts()
-                        }
-                    }
-                }
             }
     }
 
@@ -228,13 +245,21 @@ internal class CaregiverDosePanel(
         contactDialog?.dismiss()
         if (pendingContacts.isEmpty()) return
         val items = pendingContacts.toList()
-        contactDialog = MaterialAlertDialogBuilder(activity)
-            .setTitle(uiContext.getString(R.string.c3_contacts_count, items.size))
-            .setItems(items.map { contactLabel(it) }.toTypedArray()) { _, index ->
-                val current = pendingContacts.firstOrNull { it.actionId == items[index].actionId }
-                if (current != null) chooseOutcome(current, refresh)
+        val content = ContactDialogContent(activity)
+        content.heading(uiContext.getString(R.string.c3_contacts_count, items.size))
+        items.forEach { item ->
+            content.request(contactLabel(item)) {
+                val latest = pendingContacts.firstOrNull { it.actionId == item.actionId }
+                if (latest != null) {
+                    contactDialog?.dismiss()
+                    chooseOutcome(latest, refresh)
+                }
             }
-            .setNegativeButton(android.R.string.cancel, null)
+        }
+        content.action(android.R.string.cancel) { contactDialog?.dismiss() }
+        contactDialog = MaterialAlertDialogBuilder(activity)
+            .setBackground(android.graphics.drawable.ColorDrawable(ContextCompat.getColor(activity, R.color.group33_background)))
+            .setView(content.view)
             .show()
     }
 

@@ -96,7 +96,7 @@ class PlanEditorView @JvmOverloads constructor(
     private fun section(title: Int, labelForId: Int = View.NO_ID, accented: Boolean = false): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(16), dp(14), dp(16), dp(14))
-        background = surface(color(R.color.group33_surface), color(R.color.group33_outline_subtle))
+        background = surface(color(R.color.group33_surface_card), color(R.color.group33_outline_subtle))
         column.addView(this, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         label(this, 18f).apply {
             setText(title); setTypeface(typeface, Typeface.BOLD)
@@ -149,7 +149,7 @@ class PlanEditorView @JvmOverloads constructor(
     private val photo = ImageView(context).apply {
         id = R.id.c2_editor_photo
         scaleType = ImageView.ScaleType.FIT_CENTER
-        background = surface(color(R.color.group33_surface), color(R.color.group33_outline_subtle))
+        background = surface(color(R.color.group33_surface_card), color(R.color.group33_outline_subtle))
         clipToOutline = true
         setPadding(dp(8), dp(8), dp(8), dp(8))
         column.addView(this, LinearLayout.LayoutParams(-1, dp(164)).apply { bottomMargin = dp(12) })

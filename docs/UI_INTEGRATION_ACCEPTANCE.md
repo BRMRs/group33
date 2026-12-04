@@ -43,6 +43,35 @@ acceptance items above remain pending until executable evidence is recorded.
 - ElderLiveDoseCardBinding confirms the legacy card is reachable from ElderHome;
   filename-only searches are insufficient to establish unused resources.
 
-Still required: complete production contact lifecycle coverage, screenshots and
-small-screen/large-font bilingual checks, remaining palette audit, final manifest
-regeneration, independent review and current-revision CI before merge.
+## Review corrections and production contact matrix
+
+Independent Standards/Spec review found and corrected: automatic translation of
+user medication names, incompatible Help/event identifiers, repeated outcome
+submissions, misleading fallback report timestamps, white Records sections and
+missing system-Back return to the contact list. Real Help occurrence IDs use
+`OccurrenceKey.stableReminderId()`, not server event UUIDs; the device fixture now
+uses the real identifier shape.
+
+The production contact fixture passed on API35 with actual system font scale
+2.0 at 320dp and 360dp. Both en and zh passed at 360dp; zh passed at 320dp, and
+en passed before the added explicit language assertion. Tests verify the Activity
+language, initially disabled confirmation, selection without submission, unknown
+remaining NEEDS_CONTACT, Back without submission, and a subsequent Taken outcome
+becoming RESOLVED. Scrollable title/content/actions replace the fixed native
+dialog footer after screenshot inspection found large-font clipping.
+
+Screenshots of the production panel with an isolated repository fixture:
+
+![English, 360dp, system 200% font](evidence/ui-integration-20261204/contact-en-360-200.png)
+![Chinese, 360dp, system 200% font](evidence/ui-integration-20261204/contact-zh-360-200.png)
+
+The plan-palette branch was evaluated: its separate warm palette and blue base
+conflict with approved #171. Instead, existing global #171 tokens are reused;
+plan sections/cards and Elder cards use the warm surface token. White foreground
+text and image canvases remain distinct. Photo-inbox centering was integrated;
+the plan-language contribution retains dose-label localization, but medication
+names remain exactly as entered in both languages.
+
+Still required: final changed-tree build/lint and regression evidence, remaining
+Elder device checks, reviewer confirmation, and current-revision CI before merge.
+Local fixtures do not certify remote-server acceptance or human TalkBack use.
