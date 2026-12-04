@@ -20,4 +20,12 @@
     <color name="group33_warning_background">#FFF0CC</color>
     <color name="group33_success">#256B3D</color>
     <color name="group33_success_background">#EDF6EE</color>
+    <color name="group33_due">#174A92</color>
+    <color name="group33_due_background">#E8F0FC</color>
+    <color name="group33_snoozed">#70459A</color>
+    <color name="group33_snoozed_background">#F2EBF9</color>
+    <color name="group33_scheduled">#59616B</color>
+    <color name="group33_scheduled_background">#F0F2F4</color>
+    <color name="group33_missed">#41464D</color>
+    <color name="group33_missed_background">#ECEDEF</color>
 </resources>

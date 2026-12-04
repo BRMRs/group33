@@ -10,6 +10,9 @@
 
     <TextView
         android:id="@+id/due_now_label"
+        android:textColor="@color/group33_due"
+        android:background="@color/group33_due_background"
+        android:padding="8dp"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/elder_due_now_label"
@@ -32,7 +35,7 @@
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/due_taken_button"
-        android:layout_width="match_parent"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
         android:minHeight="64dp"
@@ -42,7 +45,7 @@
     <com.google.android.material.button.MaterialButton
         android:id="@+id/due_remind_later_button"
         style="@style/Widget.Material3.Button.OutlinedButton"
-        android:layout_width="match_parent"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:minHeight="64dp"
         android:text="@string/elder_action_remind_later"
