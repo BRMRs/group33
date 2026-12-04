@@ -258,6 +258,21 @@ internal abstract class OccurrenceRegistrationContract {
     }
 }
 internal class OccurrenceRegistrationTest : OccurrenceRegistrationContract() {
+    @Test fun `caregiver read includes a registered occurrence when Elder has not responded`() {
+        val evidence = evidence()
+        val registered = accepted(register(evidence)).items.single().event
+        val date = LocalDate.parse(evidence.occurrence.localDate)
+
+        clock.now.set(evidence.plannedAtEpochMillis + 1)
+        val service = DebugDoseGroups(store, clock)
+        assertEquals(listOf(registered.copy(status = DoseStatus.DUE)),
+            service.read(caregiver, elder.id, date, date))
+
+        clock.now.set(registered.responseDeadlineEpochMillis)
+        assertEquals(listOf(registered.copy(status = DoseStatus.MISSED)),
+            service.read(caregiver, elder.id, date, date))
+    }
+
     @Test fun `dose replay returns original receipt and caregiver read respects revocation`() {
         val first = evidence()
         val secondPlan = confirm(ReminderPlanDraft(listOf("08:00"), "2026-01-01", "Asia/Shanghai")).plan

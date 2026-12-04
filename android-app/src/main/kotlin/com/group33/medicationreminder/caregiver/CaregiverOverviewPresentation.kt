@@ -44,7 +44,9 @@ data class CaregiverOverviewPresentation(
                 OverviewContent(
                     it.value.elder.displayName,
                     it.value.events.map { event -> event.toCaregiverEventRow() },
-                    it.value.capability, it.value.followUps.size, it.lastSuccessfulSyncAtEpochMillis, state.isStale,
+                    it.value.capability, it.value.followUps.count { followUp ->
+                        followUp.state == com.group33.shared.contract.CaregiverFollowUpState.NEEDS_CONTACT
+                    }, it.lastSuccessfulSyncAtEpochMillis, state.isStale,
                 )
             }
             val message = when {

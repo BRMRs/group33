@@ -2,6 +2,7 @@ package com.group33.server.help
 
 import com.group33.server.auth.AnonymousUser
 import com.group33.server.occurrence.HelpOperation
+import com.group33.server.occurrence.CaregiverOutcomeOperation
 import com.group33.shared.contract.OccurrenceGenerationEvidence
 import com.group33.shared.contract.OccurrenceKey
 import com.group33.shared.contract.TimeResolutionPolicy
@@ -89,6 +90,7 @@ class HelpFollowUpServiceTest {
         private val elderId: String,
     ) : HelpStore {
         val operations = linkedMapOf<UUID, HelpOperation>()
+        val outcomes = linkedMapOf<UUID, CaregiverOutcomeOperation>()
         override fun <T> transaction(work: (HelpTransaction) -> T): T = work(object : HelpTransaction {
             override fun activeCaregiver(elderId: String) = caregiverId.takeIf { elderId == this@FakeHelpStore.elderId }
             override fun operation(actionId: UUID) = operations[actionId]
@@ -97,6 +99,12 @@ class HelpFollowUpServiceTest {
             }
             override fun followUps(elderId: String): List<CaregiverFollowUpView> = operations.values
                 .map { it.followUp }.filter { it.elderId == elderId }
+            override fun outcome(entryId: UUID) = outcomes[entryId]
+            override fun outcomes(actionId: UUID) = outcomes.values.map { it.entry }
+                .filter { it.followUpActionId == actionId.toString() }.sortedBy { it.revision }
+            override fun insertOutcome(operation: CaregiverOutcomeOperation) {
+                check(outcomes.putIfAbsent(UUID.fromString(operation.entry.entryId), operation) == null)
+            }
         })
     }
 }

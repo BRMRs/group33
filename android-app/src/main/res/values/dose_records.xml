@@ -6,4 +6,10 @@
     <string name="dose_records_unavailable">Medication records are unavailable.</string>
     <string name="dose_records_empty">No confirmed doses.</string>
     <string name="dose_records_taken">%1$s · Taken at %2$s</string>
+    <string name="caregiver_follow_up_record_outcome">Record contact outcome</string>
+    <string name="caregiver_follow_up_title">What did you confirm?</string>
+    <string name="caregiver_follow_up_taken">Taken</string>
+    <string name="caregiver_follow_up_not_taken">Not taken</string>
+    <string name="caregiver_follow_up_unable">Unable to confirm</string>
+    <string name="caregiver_follow_up_failed">Could not record the outcome. Try again.</string>
 </resources>

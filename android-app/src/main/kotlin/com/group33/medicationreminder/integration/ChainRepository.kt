@@ -28,6 +28,21 @@ import org.json.JSONObject
 // Schema-v1 private tombstones need a non-time marker: epoch zero remains a valid successful sync.
 private const val NO_SUCCESSFUL_EVENT_SYNC = Long.MIN_VALUE
 
+/** A target-specific authorization denial must remove only that Records identity from selection. */
+internal fun relationshipsAfterTargetDenial(
+    relationships: List<CareRelationshipView>,
+    caregiverId: String,
+    elderId: String,
+    revokedAtEpochMillis: Long,
+): List<CareRelationshipView> = relationships.map { relationship ->
+    if (relationship.status == CareRelationshipStatus.ACTIVE &&
+        relationship.caregiverId == caregiverId && relationship.elderId == elderId
+    ) relationship.copy(
+        status = CareRelationshipStatus.REVOKED,
+        revokedAtEpochMillis = relationship.revokedAtEpochMillis ?: revokedAtEpochMillis,
+    ) else relationship
+}
+
 /** Debug-only composition of existing contracts, private session, journal and actual HTTP adapters. */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class ChainRepository(
@@ -268,7 +283,7 @@ internal class ChainRepository(
             ?: return
         val followUps = json.decodeFromString(ItemsResponse.serializer(CaregiverFollowUpView.serializer()),
             reply.text()).items
-        check(followUps.all { it.elderId == elderId && it.state == CaregiverFollowUpState.NEEDS_CONTACT })
+        check(followUps.all { it.elderId == elderId })
         publish(l) { put(l, "help-follow-ups", elderId,
             json.encodeToString(ListSerializer(CaregiverFollowUpView.serializer()), followUps)) }
     }
@@ -523,6 +538,20 @@ internal class ChainRepository(
                         access = AccessState.REVOKED.name,
                         stale = true,
                     ))
+                    val relationshipsId = rowId(lease.scope, "relationships", "")
+                    cache.documents().read(relationshipsId)?.takeIf {
+                        it.access == AccessState.AUTHORIZED.name
+                    }?.let { relationshipRow ->
+                        val relationships = json.decodeFromString(
+                            ListSerializer(CareRelationshipView.serializer()), relationshipRow.body)
+                        val updated = relationshipsAfterTargetDenial(
+                            relationships, lease.scope.userId, elderId, System.currentTimeMillis())
+                        if (updated != relationships) cache.documents().put(relationshipRow.copy(
+                            body = json.encodeToString(
+                                ListSerializer(CareRelationshipView.serializer()), updated),
+                            stale = true,
+                        ))
+                    }
                 } }
                 throw Failed(remote(reply))
             }
@@ -537,6 +566,19 @@ internal class ChainRepository(
             refreshHelpFollowUps(lease, elderId)
             SyncSummary(lease.scope, elderId, SyncCompletion.COMPLETE, System.currentTimeMillis(), null)
         }
+    }
+
+    override suspend fun recordFollowUpOutcome(elderId: String,
+        request: CaregiverFollowUpOutcomeRequest): Outcome<CaregiverFollowUpView> = safely {
+        val l = lease()
+        val reply = doseHttp(l, "POST",
+            "/api/v1/elders/${segment(elderId)}/caregiver-follow-ups/${segment(request.followUpActionId)}/outcomes",
+            request.entryId, json.encodeToString(CaregiverFollowUpOutcomeRequest.serializer(), request))
+        if (reply.status !in 200..299) throw Failed(remote(reply))
+        val item = json.decodeFromString(CaregiverFollowUpView.serializer(), reply.text())
+        check(item.elderId == elderId && item.actionId == request.followUpActionId)
+        refreshHelpFollowUps(l, elderId)
+        item
     }
 
     // Elder writes use the atomic group action entry, never the legacy single-occurrence action.

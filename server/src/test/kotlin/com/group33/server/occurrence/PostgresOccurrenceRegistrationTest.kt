@@ -113,7 +113,8 @@ internal class PostgresOccurrenceRegistrationTest : OccurrenceRegistrationContra
         val date = java.time.LocalDate.parse(event.occurrence.localDate)
         sql("ALTER TABLE dose_group_operation ADD CONSTRAINT reject_fixture CHECK (false)")
         assertThrows(SQLException::class.java) { DebugDoseGroups(adapter(), clock).submit(elder, elder.id, action) }
-        assertTrue(DebugDoseGroups(adapter(), clock).read(caregiver, elder.id, date, date).isEmpty())
+        assertEquals(listOf(registered.copy(status = com.group33.shared.model.DoseStatus.DUE)),
+            DebugDoseGroups(adapter(), clock).read(caregiver, elder.id, date, date))
         sql("ALTER TABLE dose_group_operation DROP CONSTRAINT reject_fixture")
         val original = DebugDoseGroups(adapter(), clock).submit(elder, elder.id, action)
         clock.now.addAndGet(7_200_000)

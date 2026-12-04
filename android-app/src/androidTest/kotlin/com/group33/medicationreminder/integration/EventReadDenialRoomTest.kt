@@ -49,7 +49,8 @@ class EventReadDenialRoomTest {
         assertNotNull(history.state.value.selectedEvent)
         assertEquals(relationshipReads, f.http.relationshipReads.get())
         assertEquals(AuthReadiness.READY, f.repository.observeSession().first().readiness)
-        assertEquals(CareRelationshipStatus.ACTIVE, f.repository.observeRelationships().first().value.single { it.elderId == f.elder.id }.status)
+        assertEquals(CareRelationshipStatus.ACTIVE,
+            f.repository.observeRelationships().first().value.single { it.elderId == f.elder.id }.status)
     } }
 
     @Test fun missingFollowUpProjectionPreservesAuthorizedEventsAndRelationship() = runBlocking { fixture { f ->
@@ -65,7 +66,10 @@ class EventReadDenialRoomTest {
         assertNotNull(observed.lastSuccessfulSyncAtEpochMillis)
         assertEquals(relationshipReads, f.http.relationshipReads.get())
         assertEquals(AuthReadiness.READY, f.repository.observeSession().first().readiness)
-        assertEquals(CareRelationshipStatus.ACTIVE, f.repository.observeRelationships().first().value.single { it.elderId == f.elder.id }.status)
+        val relationships = f.repository.observeRelationships().first()
+        assertEquals(AccessState.AUTHORIZED, relationships.access)
+        assertEquals(CareRelationshipStatus.ACTIVE,
+            relationships.value.single { it.elderId == f.elder.id }.status)
     } }
 
     @Test fun denied404ClearsPayloadAndLatchesHistoryAcrossPrecachedDates() = runBlocking { denied404() }
@@ -97,7 +101,8 @@ class EventReadDenialRoomTest {
         assertEquals(calls, f.http.eventReads.size)
         assertEquals(relationshipReads, f.http.relationshipReads.get())
         assertEquals(AuthReadiness.READY, f.repository.observeSession().first().readiness)
-        assertEquals(CareRelationshipStatus.ACTIVE, f.repository.observeRelationships().first().value.single { it.elderId == f.elder.id }.status)
+        assertEquals(CareRelationshipStatus.REVOKED,
+            f.repository.observeRelationships().first().value.single { it.elderId == f.elder.id }.status)
     }
 
     @Test fun denialWithoutCachedEventsStillPublishesTerminalAccess() = runBlocking { fixture { f ->

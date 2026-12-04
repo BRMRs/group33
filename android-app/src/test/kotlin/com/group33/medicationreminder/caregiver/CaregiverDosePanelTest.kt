@@ -9,6 +9,11 @@ import com.group33.shared.model.DoseStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.group33.shared.contract.CaregiverFollowUpState
+import com.group33.shared.contract.CaregiverFollowUpView
+import com.group33.shared.contract.CaregiverFollowUpOutcome
+import com.group33.shared.contract.CaregiverFollowUpOutcomeEntry
+import java.util.UUID
 
 class CaregiverDosePanelTest {
     private val occurrence = OccurrenceKey("plan", "2026-11-11", "08:00")
@@ -29,5 +34,20 @@ class CaregiverDosePanelTest {
     @Test fun newerMissedRecordDoesNotReplaceLatestConfirmedTakenDose() {
         val confirmed = event(DoseStatus.TAKEN, acceptedAt = 100)
         assertEquals(listOf(confirmed), confirmedTakenRecords(listOf(event(DoseStatus.MISSED), confirmed)))
+    }
+
+    @Test fun resolvedFollowUpIsNotPresentedAsPendingContact() {
+        fun followUp(state: CaregiverFollowUpState): CaregiverFollowUpView {
+            val actionId = UUID.randomUUID().toString()
+            val outcome = if (state == CaregiverFollowUpState.RESOLVED) CaregiverFollowUpOutcomeEntry(
+                UUID.randomUUID().toString(), actionId, "elder", "caregiver",
+                CaregiverFollowUpOutcome.TAKEN, null, 3, 3, 1,
+            ) else null
+            return CaregiverFollowUpView(actionId, "group", "elder", listOf("occurrence"), 1, 2,
+                state, if (outcome == null) 0 else 1, outcome)
+        }
+        val pending = followUp(CaregiverFollowUpState.NEEDS_CONTACT)
+        assertEquals(listOf(pending), pendingCaregiverFollowUps(listOf(
+            pending, followUp(CaregiverFollowUpState.RESOLVED))))
     }
 }

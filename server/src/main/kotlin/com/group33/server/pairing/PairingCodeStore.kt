@@ -104,6 +104,7 @@ internal class InMemoryPairingCodeStore(private val lockWaitMillis: Long = 1_000
     private var doseGroupOperations = mutableMapOf<RegistrationKey, DoseGroupOperation>()
     private var recordedDoseEvents = mutableMapOf<String, RecordedDoseEvent>()
     private var helpOperations = mutableMapOf<UUID, HelpOperation>()
+    private var caregiverOutcomeOperations = mutableMapOf<UUID, CaregiverOutcomeOperation>()
     override fun <T> registrationTransaction(work: (OccurrenceRegistrationTransaction) -> T): T {
         if (!lock.tryLock(lockWaitMillis, TimeUnit.MILLISECONDS)) throw CodeStoreBusy()
         try {
@@ -125,6 +126,7 @@ internal class InMemoryPairingCodeStore(private val lockWaitMillis: Long = 1_000
             val stagedDoseGroups = doseGroupOperations.toMutableMap()
             val stagedDoseEvents = recordedDoseEvents.toMutableMap()
             val stagedHelpOperations = helpOperations.toMutableMap()
+            val stagedCaregiverOutcomes = caregiverOutcomeOperations.toMutableMap()
             val stagedMutations = mutations.toMutableMap()
             val stagedConfirmations = confirmations.toMutableMap()
             val stagedMedications = medications.toMutableMap()
@@ -139,6 +141,15 @@ internal class InMemoryPairingCodeStore(private val lockWaitMillis: Long = 1_000
                 override fun caregiverFollowUps(elderId: String) = stagedHelpOperations.values
                     .map { it.followUp }.filter { it.elderId == elderId }
                     .sortedByDescending { it.receivedAtEpochMillis }
+                override fun caregiverOutcome(entryId: UUID) = stagedCaregiverOutcomes[entryId]
+                override fun caregiverOutcomes(actionId: UUID) = stagedCaregiverOutcomes.values
+                    .map { it.entry }.filter { it.followUpActionId == actionId.toString() }
+                    .sortedBy { it.revision }
+                override fun insertCaregiverOutcome(operation: CaregiverOutcomeOperation) {
+                    val key = UUID.fromString(operation.request.entryId)
+                    check(stagedCaregiverOutcomes.putIfAbsent(key, operation) == null)
+                    check(stagedHelpOperations.containsKey(UUID.fromString(operation.entry.followUpActionId)))
+                }
                 override fun doseGroupOperation(key: RegistrationKey) = stagedDoseGroups[key]
                 override fun insertDoseGroupOperation(key: RegistrationKey, operation: DoseGroupOperation) {
                     check(stagedDoseGroups.putIfAbsent(key, operation) == null)
@@ -148,9 +159,10 @@ internal class InMemoryPairingCodeStore(private val lockWaitMillis: Long = 1_000
                     stagedDoseEvents[value.event.id] = value
                 }
                 override fun recordedDoseEvents(elderId: String, from: String, through: String) =
-                    stagedDoseEvents.values.map { it.event }.filter {
-                        it.elderId == elderId && it.occurrence.localDate in from..through
-                    }
+                    stagedOccurrences.values.map { registered ->
+                        val event = registered.receipt.event
+                        stagedDoseEvents[event.id]?.event ?: event
+                    }.filter { it.elderId == elderId && it.occurrence.localDate in from..through }
                 override fun registrationOperation(key: RegistrationKey) = stagedRegistrations[key]?.let(RegistrationCopies::operation)
                 override fun putRegistrationOperation(key: RegistrationKey, value: RegistrationOperation) {
                     check(key.actorId == value.binding.elderId)
@@ -397,6 +409,7 @@ internal class InMemoryPairingCodeStore(private val lockWaitMillis: Long = 1_000
             doseGroupOperations = stagedDoseGroups
             recordedDoseEvents = stagedDoseEvents
             helpOperations = stagedHelpOperations
+            caregiverOutcomeOperations = stagedCaregiverOutcomes
             mutations = stagedMutations
             confirmations = stagedConfirmations
             medications = stagedMedications
