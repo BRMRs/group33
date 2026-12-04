@@ -41,7 +41,11 @@ internal class ElderDosePanel(
     )
 
     private val card = ElderLiveDoseCardBinding.inflate(LayoutInflater.from(context), host, true)
-    private val status = TextView(context).apply { textSize = 20f; host.addView(this) }
+    private val status = TextView(context).apply {
+        textSize = 20f
+        setTextColor(context.getColor(R.color.group33_text_secondary))
+        host.addView(this)
+    }
     private val feedback = TextView(context).apply {
         textSize = 20f
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -109,6 +113,18 @@ internal class ElderDosePanel(
             saving = false
             val latest = doses.state.value
             if (latest.session == session) {
+                val foreground = when {
+                    !saved -> R.color.group33_error
+                    kind == DoseActionKind.TAKEN -> R.color.group33_success
+                    else -> R.color.group33_snoozed
+                }
+                val background = when {
+                    !saved -> R.color.group33_required_field_background
+                    kind == DoseActionKind.TAKEN -> R.color.group33_success_background
+                    else -> R.color.group33_snoozed_background
+                }
+                feedback.setTextColor(feedback.context.getColor(foreground))
+                feedback.setBackgroundColor(feedback.context.getColor(background))
                 feedback.setText(when {
                     !saved -> R.string.elder_action_not_recorded
                     kind == DoseActionKind.TAKEN -> R.string.elder_action_saved_on_device

@@ -10,6 +10,9 @@
 
     <TextView
         android:id="@+id/due_now_label"
+        android:textColor="@color/group33_due"
+        android:background="@color/group33_due_background"
+        android:padding="8dp"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/elder_due_now_label"

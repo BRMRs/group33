@@ -97,3 +97,19 @@ accessibility wording. The assertion now checks the new server-accepted source
 label while retaining medication/status and exact accepted-time verification.
 ReleaseAcceptance application/test APKs and Server bootJar rebuilt successfully;
 the corrected full chain still needs its own passing CI result.
+
+## Elder branch explicitly added by the lead
+
+Source: [feature/168-ui-elder, 6624553d](https://github.com/BRMRs/group33/commit/6624553d5a8a3720bf718ff38cc769457b174c57),
+authored by Katherine-Tang. Integrated as local b23f4c6f with original authorship.
+Home warm background/theme and text colours, Due status presentation, local
+Taken/Snooze/error feedback, and permission warning presentation are retained.
+Photo background, semantic tokens and warm card aliases already existed here;
+shared Group33 styles and content-width actions are preserved when resolving
+overlap. Regenerated the complete artifact manifest after conflict resolution.
+
+On b23f4c6f, full `gate1Check test` plus Debug AndroidTest assembly passed. API35
+device regression passed 14 cases: Elder photo/settings/care sheet/permission
+banner/permission panel plus Caregiver Records navigation. Two independent
+read-only comparisons found no contribution loss or new correctness/spec blocker.
+These local results do not substitute final-head remote CI or teammate approval.

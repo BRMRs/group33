@@ -6,6 +6,9 @@
 
     <TextView
         android:id="@+id/elder_reminder_capability_feedback"
+        android:textColor="@color/group33_warning"
+        android:background="@color/group33_warning_background"
+        android:padding="8dp"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:accessibilityLiveRegion="polite"
