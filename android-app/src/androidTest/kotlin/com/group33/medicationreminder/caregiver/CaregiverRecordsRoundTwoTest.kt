@@ -184,6 +184,56 @@ class CaregiverRecordsRoundTwoTest {
             .apply { isAccessible = true }.invoke(activity, CaregiverNavigationContext.NoActiveElder)
     }
 
+    @Test fun productionContactRequiresSelectionAndConfirmationAndKeepsUnknownPending() {
+        val fixture = RevocationFixture()
+        fixture.addContact()
+        val launch = Intent(context, CaregiverHomeActivity::class.java)
+            .putExtra("com.group33.medicationreminder.LOCAL_NAV_DEMO", true)
+        ActivityScenario.launch<CaregiverHomeActivity>(launch).use { scenario ->
+            var panel: CaregiverDosePanel? = null
+            scenario.onActivity { activity ->
+                activity.findViewById<BottomNavigationView>(R.id.bottom_navigation).selectedItemId = R.id.nav_records
+                val host = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+                activity.findViewById<ViewGroup>(R.id.feature_content).addView(host)
+                panel = CaregiverDosePanel(activity, host, fixture, fixture).also {
+                    it.show(fixture.elderContext, fixture.elder)
+                }
+            }
+            awaitUi(scenario) { activity -> descendants(activity.window.decorView).filterIsInstance<TextView>()
+                .any { it.text.toString() == activity.getString(R.string.c3_contacts_count, 1) } }
+            fun clickText(value: String) = androidx.test.espresso.Espresso.onView(
+                androidx.test.espresso.matcher.ViewMatchers.withText(value)).perform(
+                androidx.test.espresso.action.ViewActions.click())
+            clickText(context.getString(R.string.c3_contacts_count, 1))
+            clickText(context.getString(R.string.c3_contacts_item, "Isolated medicine",
+                context.caregiverInstant(fixture.contactTime, minutePrecision = true)))
+            androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withText(
+                R.string.c3_contacts_confirm)).check(androidx.test.espresso.assertion.ViewAssertions.matches(
+                org.hamcrest.Matchers.not(androidx.test.espresso.matcher.ViewMatchers.isEnabled())))
+            assertTrue(fixture.submissions.isEmpty())
+            clickText(context.getString(R.string.caregiver_follow_up_unable))
+            assertTrue(fixture.submissions.isEmpty())
+            clickText(context.getString(R.string.c3_contacts_confirm))
+            instrumentation.waitForIdleSync()
+            assertEquals(listOf(CaregiverFollowUpOutcome.UNABLE_TO_CONFIRM), fixture.submissions)
+            assertEquals(CaregiverFollowUpState.NEEDS_CONTACT, fixture.contactState)
+            // The unresolved request remains available for another result, and Back never submits.
+            val item = context.getString(R.string.c3_contacts_item, "Isolated medicine",
+                context.caregiverInstant(fixture.contactTime, minutePrecision = true))
+            clickText(item)
+            clickText(context.getString(R.string.c3_contacts_back))
+            assertEquals(1, fixture.submissions.size)
+            clickText(item)
+            clickText(context.getString(R.string.caregiver_follow_up_taken))
+            clickText(context.getString(R.string.c3_contacts_confirm))
+            instrumentation.waitForIdleSync()
+            assertEquals(CaregiverFollowUpState.RESOLVED, fixture.contactState)
+            assertEquals(listOf(CaregiverFollowUpOutcome.UNABLE_TO_CONFIRM,
+                CaregiverFollowUpOutcome.TAKEN), fixture.submissions)
+            scenario.onActivity { panel!!.clear() }
+        }
+    }
+
     private class RevocationFixture : CaregiverDashboardRepository, DoseEventRepository {
         val elder = User("isolated-a", "Isolated Elder A", UserRole.ELDER)
         private val scope = RepositoryScope("isolated", "isolated-install", "isolated-caregiver")
@@ -197,6 +247,26 @@ class CaregiverRecordsRoundTwoTest {
             emptyList(), serverAcceptedTakenAtEpochMillis = now)
         private val overview = MutableStateFlow(Cached(ElderOverview(elder, emptyList(), listOf(event), null, emptyList()), true, now, false, AccessState.AUTHORIZED))
         private val events = MutableStateFlow(Cached(listOf(event), true, now, false, AccessState.AUTHORIZED))
+        val contactTime get() = now
+        val contactState get() = overview.value.value.followUps.single().state
+        val submissions = mutableListOf<CaregiverFollowUpOutcome>()
+        fun addContact() {
+            overview.value = overview.value.copy(value = overview.value.value.copy(followUps = listOf(
+                CaregiverFollowUpView(java.util.UUID.randomUUID().toString(), "group", elder.id,
+                    listOf("isolated-event"), now, now))))
+        }
+        override suspend fun recordFollowUpOutcome(elderId: String, request: CaregiverFollowUpOutcomeRequest): Outcome<CaregiverFollowUpView> {
+            submissions += request.outcome
+            val old = overview.value.value.followUps.single()
+            val updated = old.copy(revision = old.revision + 1,
+                state = if (request.outcome == CaregiverFollowUpOutcome.UNABLE_TO_CONFIRM)
+                    CaregiverFollowUpState.NEEDS_CONTACT else CaregiverFollowUpState.RESOLVED,
+                currentOutcome = CaregiverFollowUpOutcomeEntry(request.entryId, old.actionId, elder.id,
+                    "isolated-caregiver", request.outcome, null, request.enteredAtEpochMillis,
+                    request.enteredAtEpochMillis, old.revision + 1))
+            overview.value = overview.value.copy(value = overview.value.value.copy(followUps = listOf(updated)))
+            return Outcome.Success(updated)
+        }
         fun revoke() {
             overview.value = overview.value.copy(access = AccessState.REVOKED)
             events.value = events.value.copy(access = AccessState.REVOKED)

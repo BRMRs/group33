@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Warm-orange proposal for review; keep semantic warning/error/status colours separate. -->
+    <!-- PR #171 approved palette. Keep semantic states separate from brand actions. -->
     <color name="group33_action">#A74713</color>
     <color name="group33_surface">#FFFFFF</color>
     <color name="group33_background">#FFF3E8</color>
@@ -20,4 +20,12 @@
     <color name="group33_warning_background">#FFF0CC</color>
     <color name="group33_success">#256B3D</color>
     <color name="group33_success_background">#EDF6EE</color>
+    <color name="group33_scheduled">#59616B</color>
+    <color name="group33_scheduled_background">#F0F2F4</color>
+    <color name="group33_due">#174A92</color>
+    <color name="group33_due_background">#E8F0FC</color>
+    <color name="group33_snoozed">#70459A</color>
+    <color name="group33_snoozed_background">#F2EBF9</color>
+    <color name="group33_missed">#41464D</color>
+    <color name="group33_missed_background">#ECEDEF</color>
 </resources>

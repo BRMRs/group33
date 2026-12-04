@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Match complete product names. A verified photo can also qualify a shorter stored name. -->
+    <string-array name="c2_medication_english_names" translatable="false">
+        <item>京都念慈菴蜜煉川貝枇杷膏=Nin Jiom Pei Pa Koa</item>
+        <item>京都念慈庵蜜炼川贝枇杷膏=Nin Jiom Pei Pa Koa</item>
+        <item>999感冒灵颗粒=999 Ganmaoling Granules</item>
+        <item>泰诺酚麻美敏片=Tylenol (Fenmameimin Tablets)</item>
+    </string-array>
+</resources>

@@ -12,8 +12,8 @@
     <color name="c3_records_disabled_text">#756B63</color>
     <color name="c3_records_pressed">#83350D</color>
     <color name="c3_records_action_ripple">#1FFFFFFF</color>
-    <color name="c3_records_taken_text">#204E1C</color>
-    <color name="c3_records_taken_surface">#BCE1A7</color>
+    <color name="c3_records_taken_text">@color/group33_success</color>
+    <color name="c3_records_taken_surface">@color/group33_success_background</color>
     <dimen name="c3_records_gap">12dp</dimen>
     <dimen name="c3_records_row_padding">20dp</dimen>
     <dimen name="c3_records_radius">16dp</dimen>
@@ -23,7 +23,7 @@
 
     <string name="c3_records_title">Medication records</string>
     <string name="c3_records_viewing">Currently viewing</string>
-    <string name="c3_records_confirmed">Confirmed medication records</string>
+    <string name="c3_records_confirmed">Medication history</string>
     <string name="c3_records_taken">Taken</string>
     <string name="c3_records_last_sync">Last successful sync: %1$s</string>
     <string name="c3_records_loading">Loading medication records…</string>
@@ -33,12 +33,12 @@
     <string name="c3_records_due">Pending confirmation</string>
     <string name="c3_records_snoozed">Remind later</string>
     <string name="c3_records_missed">Not confirmed in time</string>
-    <color name="c3_records_due_text">#194C7B</color>
-    <color name="c3_records_due_surface">#BEDDF5</color>
-    <color name="c3_records_snoozed_text">#59267D</color>
-    <color name="c3_records_snoozed_surface">#DFC1F2</color>
-    <color name="c3_records_missed_text">#363A40</color>
-    <color name="c3_records_missed_surface">#D7D9DC</color>
+    <color name="c3_records_due_text">@color/group33_due</color>
+    <color name="c3_records_due_surface">@color/group33_due_background</color>
+    <color name="c3_records_snoozed_text">@color/group33_snoozed</color>
+    <color name="c3_records_snoozed_surface">@color/group33_snoozed_background</color>
+    <color name="c3_records_missed_text">@color/group33_missed</color>
+    <color name="c3_records_missed_surface">@color/group33_missed_background</color>
     <string name="c3_records_contact">Contact the elder</string>
     <string name="c3_records_stale">Data may not be up to date</string>
     <string name="c3_records_elder">Current elder: %1$s</string>

@@ -166,11 +166,11 @@ class CaregiverHomeActivity : AppCompatActivity() {
         binding.bottomNavigation.menu.findItem(selectedItem).isChecked = true
         val isPlans = state.destination == CaregiverDestination.PLANS
         val isRecords = state.destination == CaregiverDestination.RECORDS
-        // The redesigned settings page owns its own profile and section rows, so the old
-        // caregiver header only belongs to the Records destination.
-        binding.caregiverHeader.isVisible = isRecords
-        binding.currentElderCard.isVisible = isRecords
-        binding.caregiverContextHeader.isVisible = isRecords || localDemo
+        // Records owns its context header; elder selection is managed in Settings.
+        val isSettings = state.destination == CaregiverDestination.SETTINGS
+        binding.caregiverHeader.isVisible = false
+        binding.currentElderCard.isVisible = isSettings
+        binding.caregiverContextHeader.isVisible = isSettings
         binding.pageTitle.isVisible = !isPlans && !isRecords
         if (isPlans || isRecords) binding.currentElderValue.dismissDropDown()
         renderRecordsPalette(isRecords)

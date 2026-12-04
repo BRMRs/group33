@@ -16,23 +16,41 @@ internal fun PlanDoseUnit.labelResource() = when (this) {
     PlanDoseUnit.MILLILITER -> R.string.c2_editor_unit_ml
 }
 
+internal fun Context.formatPlanDose(amount: String, unit: PlanDoseUnit): String =
+    if (unit == PlanDoseUnit.PILL) getString(R.string.c2_editor_dosage_per_dose, amount)
+    else getString(R.string.c2_editor_dose_with_unit, amount, getString(unit.labelResource()))
+
+/** Recognizes app-generated dose text without changing free-form doses from older plans. */
+internal class PlanDoseText(private val context: Context) {
+    private val patternsByUnit by lazy {
+        val locales = listOf(Locale.US, Locale.SIMPLIFIED_CHINESE).map { locale ->
+            context.createConfigurationContext(Configuration(context.resources.configuration).apply { setLocale(locale) })
+        }
+        val placeholder = "__AMOUNT__"
+        PlanDoseUnit.entries.associateWith { unit ->
+            locales.map { localized ->
+                val (before, after) = localized.formatPlanDose(placeholder, unit).split(placeholder, limit = 2)
+                Regex("${Regex.escape(before)}([0-9]+(?:[.,][0-9]+)?)${Regex.escape(after)}")
+            }
+        }
+    }
+
+    fun amount(text: String, unit: PlanDoseUnit): String? =
+        patternsByUnit.getValue(unit).firstNotNullOfOrNull { pattern ->
+            pattern.matchEntire(text)?.groupValues?.get(1)?.let(::positiveDoseAmount)
+        }
+
+    fun display(text: String): String = PlanDoseUnit.entries.firstNotNullOfOrNull { unit ->
+        amount(text, unit)?.let { context.formatPlanDose(it, unit) }
+    } ?: text
+}
+
 internal fun storedPlanForm(context: Context, plan: ReminderPlanView, medication: MedicationView): PlanFormInput {
     val timed = plan.dosageByTime
     val amounts = if (timed == null) listOf(medication.dosageText) else plan.localTimes.map { timed[it].orEmpty() }
-    val templates = listOf(Locale.US, Locale.SIMPLIFIED_CHINESE).map { locale ->
-        context.createConfigurationContext(Configuration(context.resources.configuration).apply { setLocale(locale) })
-    }
-    val placeholder = "__AMOUNT__"
+    val doseText = PlanDoseText(context)
     val structured = PlanDoseUnit.entries.firstNotNullOfOrNull { unit ->
-        val formats = templates.map { localized ->
-            val template = if (unit == PlanDoseUnit.PILL) localized.getString(R.string.c2_editor_dosage_per_dose, placeholder)
-                else localized.getString(R.string.c2_editor_dose_with_unit, placeholder, localized.getString(unit.labelResource()))
-            val (before, after) = template.split(placeholder, limit = 2)
-            Regex("${Regex.escape(before)}([0-9]+(?:[.,][0-9]+)?)${Regex.escape(after)}")
-        }
-        val values = amounts.mapNotNull { text -> formats.firstNotNullOfOrNull { pattern ->
-            pattern.matchEntire(text)?.groupValues?.get(1)?.let(::positiveDoseAmount)
-        } }
+        val values = amounts.mapNotNull { text -> doseText.amount(text, unit) }
         if (values.size != amounts.size || values.isEmpty()) null else PlanDoseInput(
             days = courseDays(parsePlanDate(plan.startDate), plan.endDate?.let(::parsePlanDate)),
             dailyDoses = plan.localTimes.size.toString(),
