@@ -113,3 +113,13 @@ device regression passed 14 cases: Elder photo/settings/care sheet/permission
 banner/permission panel plus Caregiver Records navigation. Two independent
 read-only comparisons found no contribution loss or new correctness/spec blocker.
 These local results do not substitute final-head remote CI or teammate approval.
+
+## Remote acceptance diagnostics
+
+On published b2d480e9 (tree 47c7d919), all four local two-emulator CI combinations
+passed. Remote API27 English stopped at caregiver-browser after eight passing
+phases; Chinese stopped at caregiver-restart after six. The retained logs lacked
+the specific browser wait and repository error category. Added named browser
+waits, non-identifying state flags and bounded repository error codes to the
+instrumentation diagnostics. Assertions, timeouts and production behavior are
+unchanged. Remote acceptance remains unproven until the diagnostic revision runs.

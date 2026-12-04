@@ -177,7 +177,17 @@ class ChainOnlineFlowTest {
         onView(withText(option)).check(matches(isDisplayed())).perform(ViewActions.click())
     }
 
-    private suspend fun waitUntil(check: suspend () -> Boolean) = withTimeout(60_000) { while (!check()) delay(50) }
+    private suspend fun waitUntil(
+        label: String = "condition",
+        diagnostic: () -> String = { "" },
+        check: suspend () -> Boolean,
+    ) {
+        try {
+            withTimeout(60_000) { while (!check()) delay(50) }
+        } catch (timeout: TimeoutCancellationException) {
+            throw AssertionError("Timed out waiting for $label; ${diagnostic()}", timeout)
+        }
+    }
     /** Remote acceptance uses the real Server clock; never advance it past wall time. */
     private suspend fun waitReal(epochMillis: Long, label: String) {
         val deadline = System.currentTimeMillis() + 20 * 60_000
@@ -186,8 +196,14 @@ class ChainOnlineFlowTest {
             delay(1000)
         }
     }
-    private fun <T> success(outcome: Outcome<T>): T {
-        assertTrue("Expected successful repository outcome", outcome is Outcome.Success)
+    private fun <T> success(outcome: Outcome<T>, operation: String = "repository operation"): T {
+        // Only bounded error codes: never log server messages, request IDs or response data.
+        val detail = when (val error = (outcome as? Outcome.Failure)?.error) {
+            is RepositoryError.Local -> "local=${error.code}"
+            is RepositoryError.Remote -> "remote=${error.error.code.takeIf { it.matches(Regex("[A-Z0-9_]{1,64}")) } ?: "UNRECOGNIZED"}, retryable=${error.error.retryable}"
+            null -> "success"
+        }
+        assertTrue("Expected successful $operation ($detail)", outcome is Outcome.Success)
         return (outcome as Outcome.Success).value
     }
 
@@ -366,7 +382,8 @@ class ChainOnlineFlowTest {
             }
             "caregiver-plan-ui", "caregiver-capture-plan-ui" -> {
                 val b = read(); ready(); val activity = launch()
-                success(s.pairing.refresh()); success(s.photos.refresh(b.getString("elderId")))
+                success(s.pairing.refresh(), "plan UI pairing refresh")
+                success(s.photos.refresh(b.getString("elderId")), "plan UI photo refresh")
                 val relationships = s.pairing.observeRelationships().first { it.access == AccessState.AUTHORIZED }
                 val active = CaregiverContextResolver.resolve(s.auth.observeSession().first(), s.trusted.value,
                     relationships, b.getString("relationshipId")) as CaregiverContextState.Active
@@ -498,13 +515,20 @@ class ChainOnlineFlowTest {
                 val record = s.commands.observeCommands().first().single { it.operationId == b.getString("planOperation") }
                 assertEquals(OnlineCommandState.CONFIRMED, record.state)
                 launch()
-                success(s.pairing.refresh()); success(s.photos.refresh(b.getString("elderId")))
+                success(s.pairing.refresh(), "restart pairing refresh")
+                success(s.photos.refresh(b.getString("elderId")), "restart photo refresh")
             }
             "caregiver-browser" -> {
                 val b = read(); ready()
                 var activity = launch()
                 var host: ChainViewModel? = null
-                waitUntil {
+                val browserDiagnostic = {
+                    val state = host?.state?.value
+                    "busy=${state?.busy}, refreshFailed=${state?.sharedDataRefreshFailed}, " +
+                        "access=${state?.browser?.access}, loading=${state?.browser?.loading}, " +
+                        "observationFailed=${state?.browser?.observationFailed}, plansStale=${state?.browser?.plans?.isStale}"
+                }
+                waitUntil("browser plan restored", browserDiagnostic) {
                     instrumentation.runOnMainSync { host = featureModel(activity as CaregiverHomeActivity) }
                     host!!.state.value.browser.items.any { it.id == b.getString("planId") }
                 }
@@ -517,7 +541,7 @@ class ChainOnlineFlowTest {
                     activity.recreate()
                 }
                 val previous = activity
-                waitUntil {
+                waitUntil("recreated browser Activity shows plan", browserDiagnostic) {
                     activity = foreground(CaregiverHomeActivity::class.java)
                     var selected = false
                     instrumentation.runOnMainSync {
@@ -528,7 +552,9 @@ class ChainOnlineFlowTest {
                             }
                     }; selected
                 }
-                waitUntil { !host!!.state.value.busy && host!!.state.value.browser.plans?.isStale == false }
+                waitUntil("recreated browser refresh completes", browserDiagnostic) {
+                    !host!!.state.value.busy && host!!.state.value.browser.plans?.isStale == false
+                }
                 instrumentation.waitForIdleSync()
                 screenshot(activity, "caregiver-browser")
                 instrumentation.runOnMainSync {
@@ -536,7 +562,7 @@ class ChainOnlineFlowTest {
                 }
                 onView(withText(R.string.c2_photo_source_prompt)).inRoot(isDialog()).check(matches(isDisplayed()))
                 onView(withText(R.string.c2_photo_source_no)).inRoot(isDialog()).perform(ViewActions.click())
-                waitUntil {
+                waitUntil("managed plan photo decoded", browserDiagnostic) {
                     var readyPhoto = false
                     instrumentation.runOnMainSync {
                         val photo = activity.findViewById<ImageView>(R.id.c2_managed_plan_photo)
