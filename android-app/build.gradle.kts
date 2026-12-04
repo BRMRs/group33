@@ -14,8 +14,8 @@ android {
         applicationId = "com.group33.medicationreminder"
         minSdk = 23
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.0.1"
+        versionCode = 4
+        versionName = "1.0.2"
 
         testInstrumentationRunner = if (providers.gradleProperty("automaticRecoveryRunner").orNull == "true")
             "com.group33.medicationreminder.core.reminder.AutomaticRecoveryRunner"
