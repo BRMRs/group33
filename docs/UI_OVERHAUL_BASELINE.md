@@ -143,8 +143,10 @@ and state matrix.
 
 ## Release and rollback
 
-The current `v1.0.1` release remains the stable demonstration APK during the
-overhaul. A new release is cut only after the UI acceptance is complete. If the
+The latest published GitHub Release is the stable demonstration APK. `v1.0.1`
+was kept stable during the overhaul; the accepted main integration is now the
+runtime baseline for the [v1.0.2 packaging release](RELEASE_1_0_2.md).
+A new release is cut only after the UI acceptance is complete. If the
 baseline merge has to be rolled back, revert the application commit and keep the
 database migration state in mind: V12/V13 are additive, but older clients must
 not be pointed at a half-migrated schema. Record the rollback decision in the
