@@ -33,6 +33,15 @@
         android:layout_marginTop="8dp"
         android:textSize="22sp" />
 
+    <ImageView
+        android:id="@+id/due_medication_photo"
+        android:layout_width="match_parent"
+        android:layout_height="220dp"
+        android:layout_marginTop="12dp"
+        android:contentDescription="@string/elder_due_medication_photo"
+        android:scaleType="centerCrop"
+        android:visibility="gone" />
+
     <com.google.android.material.button.MaterialButton
         android:id="@+id/due_taken_button"
         style="@style/Widget.Group33.PrimaryAction"

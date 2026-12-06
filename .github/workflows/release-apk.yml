@@ -92,7 +92,7 @@ jobs:
             'Course demonstration release of MedKin.' \
             '' \
             "- Application version: ${GITHUB_REF_NAME#v}" \
-            '- P0 acceptance: 22/22 phases passed on API27 and API35, en-US and zh-CN' \
+            '- Baseline P0 acceptance: v1.0.2 passed 22/22 phases on API27 and API35' \
             '- Backend: https://group33-p0-acceptance.onrender.com' \
             '- Install: allow installation from the browser/file manager, then open the APK.' \
             '- This build uses the formal release key. Uninstall any earlier debug/acceptance' \
