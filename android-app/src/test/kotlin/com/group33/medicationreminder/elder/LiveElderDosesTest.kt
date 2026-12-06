@@ -15,6 +15,12 @@ class LiveElderDosesTest {
     private val plan = ReminderPlanView("plan", "elder", medicine.id, 2, listOf("02:30"),
         "2026-03-08", "America/New_York", true, 1, 1, "2026-03-08")
 
+    @Test fun occurrenceCarriesMedicationPhotoForReminder() {
+        val linked = medicine.copy(photoId = "photo-id")
+        val at = Instant.parse("2026-03-08T05:00:00Z")
+        assertEquals("photo-id", nextElderOccurrences(listOf(plan), listOf(linked), at, 45).single().photoId)
+    }
+
     @Test fun nextDayWindowUsesExecutionZoneAndFrozenGapOffset() {
         val now = Instant.parse("2026-03-08T05:00:00Z")
         val dose = nextElderOccurrences(listOf(plan), listOf(medicine), now, 45).single()
