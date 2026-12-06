@@ -45,7 +45,7 @@ jobs:
         run: python3 scripts/run_event_read_access_api35.py --output "$RUNNER_TEMP/event-read-access-api35"
       - name: Retain exact-head device evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: event-read-access-api35-${{ github.event.pull_request.head.sha }}
           path: ${{ runner.temp }}/event-read-access-api35
