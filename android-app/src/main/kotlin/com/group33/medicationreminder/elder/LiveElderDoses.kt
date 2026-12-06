@@ -11,6 +11,7 @@ import com.group33.shared.contract.MedicationView
 import com.group33.shared.contract.OccurrenceKey
 import com.group33.shared.contract.ReminderPlanView
 import com.group33.shared.contract.includes
+import android.graphics.Bitmap
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -32,6 +33,7 @@ internal data class LocalElderOccurrence(
     val planSnapshotAt: Long,
     val takenAt: Long? = null,
     val snoozedUntil: Long? = null,
+    val photoId: String? = null,
 )
 
 @Serializable
@@ -61,6 +63,7 @@ internal interface LiveElderDoses {
     val state: StateFlow<ElderDoseScreen>
     suspend fun refresh()
     suspend fun record(session: TrustedSessionContext, group: ElderDoseGroup, kind: DoseActionKind): Boolean
+    suspend fun loadPhoto(photoId: String): Bitmap? = null
 }
 
 internal fun nextElderOccurrences(
@@ -93,7 +96,8 @@ internal fun nextElderOccurrences(
                     val dosage = plan.dosageByTime?.let { it[nominal] ?: return@mapNotNull null } ?: medication.dosageText
                     LocalElderOccurrence(OccurrenceKey(plan.id, day.toString(), nominal), plan.revision,
                         MedicationText(medication.displayName, dosage, medication.instructions),
-                        planned.toEpochMilli(), zone.id, resolved.offset.totalSeconds, now.toEpochMilli(), snapshotAt)
+                        planned.toEpochMilli(), zone.id, resolved.offset.totalSeconds, now.toEpochMilli(), snapshotAt,
+                        photoId = medication.photoId)
                 }
             }.toList()
     }

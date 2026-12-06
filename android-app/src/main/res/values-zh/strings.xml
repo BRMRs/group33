@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="elder_due_medication_photo">药盒照片</string>
     <string name="app_name">MedKin</string>
     <string name="role_prompt">请选择开发原型中的用户角色。</string>
     <string name="elder_role">长者</string>

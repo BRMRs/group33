@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="elder_due_medication_photo">Medication box photo</string>
     <string name="app_name">MedKin</string>
     <string name="role_prompt">Choose a role for the development prototype.</string>
     <string name="elder_role">Elder</string>

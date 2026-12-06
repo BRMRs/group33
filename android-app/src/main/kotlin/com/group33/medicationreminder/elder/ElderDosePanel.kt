@@ -15,8 +15,10 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.button.MaterialButton
 import com.group33.medicationreminder.R
 import com.group33.medicationreminder.databinding.ElderLiveDoseCardBinding
+import com.group33.medicationreminder.core.data.contract.TrustedSessionContext
 import com.group33.shared.contract.DoseActionKind
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 internal class ElderDosePanel(
@@ -63,6 +65,8 @@ internal class ElderDosePanel(
         R.id.elder_reminder_permission_action,
     )
     private var saving = false
+    private var photoJob: Job? = null
+    private var photoRequest: Triple<TrustedSessionContext, Long, String>? = null
     private var permissionPrompt = ReminderPermissionPrompt.NONE
 
     init {
@@ -81,6 +85,27 @@ internal class ElderDosePanel(
         host.isVisible = state.session != null
         if (state.session == null) feedback.text = ""
         card.root.isVisible = due != null
+        val nextPhoto = state.session?.let { session ->
+            due?.occurrences?.firstNotNullOfOrNull { occurrence ->
+                occurrence.photoId?.let { Triple(session, due.plannedAt, it) }
+            }
+        }
+        if (nextPhoto != photoRequest || state.session == null) {
+            photoJob?.cancel()
+            photoRequest = nextPhoto
+            card.dueMedicationPhoto.setImageDrawable(null)
+            card.dueMedicationPhoto.isVisible = false
+            if (nextPhoto != null) {
+                photoJob = scope.launch {
+                    val bitmap = doses.loadPhoto(nextPhoto.third)
+                    if (photoRequest == nextPhoto && doses.state.value.session == nextPhoto.first &&
+                        doses.state.value.due?.plannedAt == nextPhoto.second && bitmap != null) {
+                        card.dueMedicationPhoto.setImageBitmap(bitmap)
+                        card.dueMedicationPhoto.isVisible = true
+                    }
+                }
+            }
+        }
         status.isVisible = due == null
         status.setText(if (state.available) R.string.elder_no_dose_due else R.string.elder_dose_unavailable)
         permissionPrompt = state.permissionPrompt()

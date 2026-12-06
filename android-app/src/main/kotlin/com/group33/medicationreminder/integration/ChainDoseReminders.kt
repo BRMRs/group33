@@ -1,6 +1,7 @@
 package com.group33.medicationreminder.integration
 
 import android.content.Context
+import android.graphics.Bitmap
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
@@ -40,6 +41,15 @@ internal class ChainDoseReminders(
 ) : LiveElderDoses {
     private val mutableState = MutableStateFlow(ElderDoseScreen())
     override val state = mutableState.asStateFlow()
+    override suspend fun loadPhoto(photoId: String): Bitmap? = try {
+        (repo.services.photos.loadContent(photoId) as? Outcome.Success)?.value?.let {
+            decodePhotoContent(it, 1024)
+        }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
     private val gate = Mutex()
     private val coordinator = ReminderCoordinator(app)
     private var lastExecutionScopeId: String? = null

@@ -314,7 +314,14 @@ internal class ChainRepository(
                     val medications = json.decodeFromString(ListSerializer(MedicationView.serializer()), medicationRow.body)
                     nextElderOccurrences(plans, medications, now, planRow.syncedAt).forEach { occurrence ->
                         val id = rowId(lease.scope, "elder-dose", doseTarget(occurrence.key))
-                        if (dao.read(id) == null) storeElderOccurrence(lease, occurrence)
+                        val existing = dao.read(id)
+                        if (existing == null) storeElderOccurrence(lease, occurrence)
+                        else if (occurrence.photoId != null) {
+                            val saved = json.decodeFromString(LocalElderOccurrence.serializer(), existing.body)
+                            if (saved.photoId != occurrence.photoId) {
+                                storeElderOccurrence(lease, saved.copy(photoId = occurrence.photoId))
+                            }
+                        }
                     }
                 }
                 val occurrences = dao.readSince(scopeId(lease.scope), "elder-dose",
